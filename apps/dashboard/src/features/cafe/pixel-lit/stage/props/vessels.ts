@@ -2,8 +2,8 @@ import type { Material, Object3D } from "three";
 import type { PropKit } from "./prop-shapes";
 
 /**
- * 器皿：杯碟、马克杯、豆罐、茶筒、一轮插、花盆、碗、铁壶、手冲壶、虹吸壶、蛋糕、面包篮、豆袋。
- * 都比真实尺寸放大约 1.3 倍，像素化后口沿、把手、收腰还能分辨。坐标是器皿底面中心。
+ * 器皿与小物：杯碟、马克杯、豆罐、茶筒、一轮插、花盆、碗、铁壶、手冲壶、蛋糕、复古布丁杯、玻璃风铃。
+ * 都比真实尺寸放大约 1.3 倍，像素化后口沿、把手、收腰还能分辨。坐标是底面中心（风铃是挂点中心）。
  */
 
 /** 咖啡杯和杯碟，杯里有咖啡。 */
@@ -239,29 +239,6 @@ export function addBowlStack(kit: PropKit, parent: Object3D, x: number, y: numbe
   }
 }
 
-/** 一摞小碟。 */
-export function addPlateStack(
-  kit: PropKit,
-  parent: Object3D,
-  x: number,
-  y: number,
-  z: number,
-  count: number,
-) {
-  const plate = kit.lathe([
-    [0, 0],
-    [0.09, 0],
-    [0.13, 0.014],
-    [0.122, 0.02],
-    [0, 0.012],
-  ]);
-  for (let i = 0; i < count; i++) {
-    kit.mesh(parent, plate, i % 2 === 0 ? kit.palette.porcelain : kit.palette.cream, {
-      at: [x, y + i * 0.02, z],
-    });
-  }
-}
-
 /** 南部铁壶：扁圆壶身、短壶嘴、提梁。 */
 export function addTetsubin(kit: PropKit, parent: Object3D, x: number, y: number, z: number) {
   const { iron, black } = kit.palette;
@@ -327,88 +304,6 @@ export function addGooseneckKettle(
   });
 }
 
-/** 牛奶拉花缸。 */
-export function addMilkPitcher(kit: PropKit, parent: Object3D, x: number, y: number, z: number) {
-  kit.mesh(
-    parent,
-    kit.lathe([
-      [0, 0],
-      [0.055, 0],
-      [0.06, 0.06],
-      [0.05, 0.11],
-      [0.054, 0.13],
-      [0, 0.12],
-    ]),
-    kit.palette.steel,
-    { at: [x, y, z] },
-  );
-  kit.box(
-    parent,
-    kit.palette.steel,
-    [x - 0.075, x - 0.05],
-    [y + 0.04, y + 0.1],
-    [z - 0.008, z + 0.008],
-  );
-}
-
-/** 虹吸壶：底座、装着咖啡的下壶、玻璃上壶，黄铜支架。 */
-export function addSiphon(kit: PropKit, parent: Object3D, x: number, y: number, z: number) {
-  const { brass, coffee, glass, woodDark } = kit.palette;
-  kit.cylinder(parent, woodDark, x, z, [y, y + 0.03], 0.09);
-  kit.rod(parent, brass, [x - 0.07, y + 0.03, z], [x - 0.07, y + 0.4, z], 0.008);
-  kit.blob(parent, coffee, [x, y + 0.13, z], [0.075, 0.07, 0.075]);
-  kit.blob(parent, glass, [x, y + 0.155, z], [0.068, 0.04, 0.068], { cast: false });
-  kit.mesh(
-    parent,
-    kit.lathe([
-      [0.012, 0.2],
-      [0.012, 0.24],
-      [0.05, 0.26],
-      [0.055, 0.38],
-      [0.06, 0.4],
-      [0, 0.4],
-    ]),
-    glass,
-    { at: [x, y, z] },
-  );
-  kit.box(parent, brass, [x - 0.075, x], [y + 0.32, y + 0.335], [z - 0.008, z + 0.008]);
-}
-
-/** 手冲架：木架上一只滤杯，下面接一只玻璃分享壶。 */
-export function addPourOverStand(kit: PropKit, parent: Object3D, x: number, y: number, z: number) {
-  const { wood, porcelain, glass, coffee } = kit.palette;
-  kit.box(parent, wood, [x - 0.14, x + 0.14], [y, y + 0.03], [z - 0.1, z + 0.1]);
-  kit.box(parent, wood, [x + 0.1, x + 0.14], [y + 0.03, y + 0.32], [z - 0.03, z + 0.03]);
-  kit.box(parent, wood, [x - 0.08, x + 0.14], [y + 0.28, y + 0.31], [z - 0.06, z + 0.06]);
-  kit.mesh(
-    parent,
-    kit.lathe([
-      [0.02, 0.31],
-      [0.03, 0.31],
-      [0.075, 0.39],
-      [0.08, 0.4],
-      [0, 0.4],
-    ]),
-    porcelain,
-    { at: [x - 0.02, y, z] },
-  );
-  kit.mesh(
-    parent,
-    kit.lathe([
-      [0, 0.03],
-      [0.06, 0.03],
-      [0.075, 0.08],
-      [0.06, 0.16],
-      [0.04, 0.2],
-      [0.045, 0.22],
-      [0, 0.22],
-    ]),
-    glass,
-    { at: [x - 0.02, y, z] },
-  );
-  kit.cylinder(parent, coffee, x - 0.02, z, [y + 0.035, y + 0.1], 0.068);
-}
-
 /** 草莓蛋糕：高脚蛋糕盘、奶油蛋糕、顶上一圈草莓。 */
 export function addCakeStand(kit: PropKit, parent: Object3D, x: number, y: number, z: number) {
   const { porcelain, cream, azuki, blush } = kit.palette;
@@ -439,72 +334,80 @@ export function addCakeStand(kit: PropKit, parent: Object3D, x: number, y: numbe
   }
 }
 
-/** 面包篮：藤编浅筐，里面几只牛角包。 */
-export function addBreadBasket(kit: PropKit, parent: Object3D, x: number, y: number, z: number) {
-  const { kraft, woodLight, honey } = kit.palette;
-  kit.mesh(parent, kit.roundedBox(0.36, 0.08, 0.26, 0.03), kraft, { at: [x, y + 0.04, z] });
-  kit.box(parent, woodLight, [x - 0.16, x + 0.16], [y + 0.075, y + 0.085], [z - 0.11, z + 0.11], {
-    cast: false,
-  });
-  for (const [dx, dz, turn] of [
-    [-0.08, -0.03, 0.3],
-    [0.07, -0.02, -0.4],
-    [0, 0.06, 1.2],
-  ] as const) {
-    kit.mesh(parent, kit.torus(0.05, 0.026, Math.PI * 1.2), honey, {
-      at: [x + dx, y + 0.1, z + dz],
-      rotation: [-Math.PI / 2, 0, turn],
-    });
-  }
+/** 昭和纯喫茶焦糖布丁高脚杯（プリン）：银色高脚甜点皿、金黄布丁、焦糖顶、奶油花与樱桃。 */
+export function addPuddingCompote(kit: PropKit, parent: Object3D, x: number, y: number, z: number) {
+  const { steel, custard, caramel, cream, azuki } = kit.palette;
+  kit.mesh(
+    parent,
+    kit.lathe([
+      [0, 0],
+      [0.065, 0],
+      [0.026, 0.025],
+      [0.022, 0.075],
+      [0.11, 0.095],
+      [0.125, 0.115],
+      [0.115, 0.118],
+      [0, 0.095],
+    ]),
+    steel,
+    { at: [x, y, z] },
+  );
+  kit.mesh(
+    parent,
+    kit.lathe([
+      [0, 0.096],
+      [0.072, 0.096],
+      [0.062, 0.16],
+      [0.056, 0.178],
+      [0, 0.178],
+    ]),
+    custard,
+    { at: [x, y, z] },
+  );
+  kit.mesh(
+    parent,
+    kit.lathe([
+      [0.06, 0.165],
+      [0.056, 0.184],
+      [0.048, 0.192],
+      [0, 0.192],
+    ]),
+    caramel,
+    { at: [x, y, z] },
+  );
+  kit.blob(parent, cream, [x, y + 0.205, z], [0.028, 0.022, 0.028]);
+  kit.blob(parent, azuki, [x + 0.008, y + 0.232, z], [0.018, 0.018, 0.018]);
 }
 
-/** 咖啡豆袋：牛皮纸袋，顶上折口，正面一张标签。facing 是标签朝向的世界方向。 */
-export function addBeanBag(
-  kit: PropKit,
-  parent: Object3D,
-  x: number,
-  y: number,
-  z: number,
-  facing: "x" | "-x" | "z" | "-z",
-  label: Material,
-) {
-  const { kraft, wood } = kit.palette;
-  const alongX = facing === "z" || facing === "-z";
-  const w = 0.17;
-  const d = 0.11;
-  kit.mesh(parent, kit.roundedBox(alongX ? w : d, 0.24, alongX ? d : w, 0.025), kraft, {
-    at: [x, y + 0.12, z],
-  });
-  kit.box(
+/**
+ * 门口玻璃风铃（風鈴）：挂在门楣内侧，细绳吊着玻璃铃身、舌珠和微微斜飘的短册纸条。
+ * (x, y, z) 是顶部挂点坐标，整体向下垂约 0.4 米。
+ */
+export function addWindChime(kit: PropKit, parent: Object3D, x: number, y: number, z: number) {
+  const { woodDark, brass, chimeGlass, tanzaku } = kit.palette;
+  // 门楣挂钩与顶绳
+  kit.blob(parent, woodDark, [x, y, z], [0.016, 0.016, 0.016], { cast: false });
+  kit.rod(parent, brass, [x, y, z], [x, y - 0.08, z], 0.006);
+  // 玻璃风铃罩（圆鼓顶、略收口）
+  kit.mesh(
     parent,
-    wood,
-    alongX ? [x - w / 2, x + w / 2] : [x - d / 2 + 0.01, x + d / 2 - 0.01],
-    [y + 0.23, y + 0.27],
-    alongX ? [z - d / 2 + 0.01, z + d / 2 - 0.01] : [z - w / 2, z + w / 2],
+    kit.lathe([
+      [0.058, -0.175],
+      [0.068, -0.14],
+      [0.062, -0.105],
+      [0.036, -0.082],
+      [0, -0.078],
+    ]),
+    chimeGlass,
+    { at: [x, y, z], cast: false },
   );
-  const sign = facing.startsWith("-") ? -1 : 1;
-  const face = d / 2 + 0.002;
-  if (alongX) {
-    kit.box(
-      parent,
-      label,
-      [x - 0.05, x + 0.05],
-      [y + 0.08, y + 0.16],
-      [z + sign * face - 0.004, z + sign * face + 0.004],
-      {
-        cast: false,
-      },
-    );
-  } else {
-    kit.box(
-      parent,
-      label,
-      [x + sign * face - 0.004, x + sign * face + 0.004],
-      [y + 0.08, y + 0.16],
-      [z - 0.05, z + 0.05],
-      {
-        cast: false,
-      },
-    );
-  }
+  // 舌珠与吊线
+  kit.rod(parent, brass, [x, y - 0.14, z], [x, y - 0.22, z], 0.005);
+  kit.blob(parent, chimeGlass, [x, y - 0.195, z], [0.018, 0.018, 0.018], { cast: false });
+  // 短册纸条：轻轻斜着，像刚推过门还留着一点风
+  const strip = kit.mesh(parent, kit.roundedBox(0.012, 0.18, 0.056, 0.004), tanzaku, {
+    at: [x - 0.012, y - 0.31, z + 0.012],
+    cast: false,
+  });
+  strip.rotation.set(0.14, 0.25, -0.1);
 }

@@ -1,9 +1,9 @@
 import type { Material, Object3D } from "three";
-import { type PropKit, seeded } from "./prop-shapes";
+import { type PropKit, type Range, seeded } from "./prop-shapes";
 
 /**
- * 家具：吧台凳、高凳、椅子、方桌、圆桌、长椅、扶手椅、书。按角色比例做矮（坐面约 0.25~0.32 米），
- * 有腿、有横撑、坐垫鼓起来、台面有包边，轮廓在像素化之后仍然分得清。
+ * 家具：吧台凳、葉丸小窝、木椅、单柱方桌、靠墙长椅、町家箱阶段木楼梯、复古摆钟、书。
+ * 按角色比例做矮（坐面约 0.24~0.32 米），有腿、有横撑、坐垫鼓起来、台面有包边，像素化后轮廓清晰。
  */
 
 /** 吧台凳：皮面圆坐垫、木圈、四条外撇的腿和一圈脚踏。 */
@@ -46,45 +46,35 @@ export function addBarStool(
   });
 }
 
-/** 窗边吧台的高凳：方坐面，四腿加横撑。 */
-export function addHighStool(
-  kit: PropKit,
-  parent: Object3D,
-  x: number,
-  z: number,
-  seatHeight: number,
-) {
-  const { leather, woodDark } = kit.palette;
-  const h = seatHeight;
-  kit.mesh(parent, kit.roundedBox(0.3, 0.05, 0.3, 0.02), leather, { at: [x, h - 0.025, z] });
-  for (const [dx, dz] of [
-    [-1, -1],
-    [-1, 1],
-    [1, -1],
-    [1, 1],
-  ] as const) {
-    kit.rod(
-      parent,
-      woodDark,
-      [x + dx * 0.1, h - 0.05, z + dz * 0.1],
-      [x + dx * 0.13, 0, z + dz * 0.13],
-      0.016,
-    );
+/**
+ * 葉丸的小窝：放在店门旁的暖和角落，藤编浅篮、蓬松抹茶软垫、搭着一角亚麻小毯子。
+ */
+export function addFoxBed(kit: PropKit, parent: Object3D, x: number, z: number) {
+  const { kraft, woodDark, matcha, linen, cream } = kit.palette;
+  const w = 0.54;
+  const d = 0.44;
+  // 浅藤编木筐底与三面围边（朝店内 -z 一侧留低入口，方便小狐狸钻进去）
+  kit.mesh(parent, kit.roundedBox(w, 0.04, d, 0.015), woodDark, { at: [x, 0.02, z] });
+  kit.mesh(parent, kit.roundedBox(w, 0.12, 0.055, 0.02), kraft, {
+    at: [x, 0.075, z + d / 2 - 0.028],
+  });
+  for (const side of [-1, 1] as const) {
+    kit.mesh(parent, kit.roundedBox(0.055, 0.12, d, 0.02), kraft, {
+      at: [x + side * (w / 2 - 0.028), 0.075, z],
+    });
   }
-  kit.box(
-    parent,
-    woodDark,
-    [x - 0.12, x + 0.12],
-    [h * 0.35, h * 0.35 + 0.025],
-    [z - 0.12, z - 0.1],
-  );
-  kit.box(
-    parent,
-    woodDark,
-    [x - 0.12, x + 0.12],
-    [h * 0.35, h * 0.35 + 0.025],
-    [z + 0.1, z + 0.12],
-  );
+  kit.mesh(parent, kit.roundedBox(w - 0.06, 0.055, 0.05, 0.018), kraft, {
+    at: [x, 0.045, z - d / 2 + 0.025],
+  });
+  // 蓬松软垫与搭在一角的小毯子
+  kit.mesh(parent, kit.roundedBox(w - 0.11, 0.08, d - 0.1, 0.036), matcha, {
+    at: [x, 0.08, z + 0.01],
+  });
+  kit.blob(parent, cream, [x, 0.122, z + 0.01], [0.02, 0.008, 0.02], { cast: false });
+  const blanket = kit.mesh(parent, kit.roundedBox(0.22, 0.035, 0.24, 0.014), linen, {
+    at: [x + 0.1, 0.115, z + 0.06],
+  });
+  blanket.rotation.set(0.12, -0.25, -0.08);
 }
 
 /**
@@ -175,42 +165,6 @@ export function addSquareTable(
   }
 }
 
-/** 单柱圆桌：圆台面带一圈包边，车削立柱，十字脚。 */
-export function addRoundTable(
-  kit: PropKit,
-  parent: Object3D,
-  x: number,
-  z: number,
-  radius: number,
-  top: number,
-) {
-  const { honey, wood, woodDark } = kit.palette;
-  kit.mesh(
-    parent,
-    kit.lathe(
-      [
-        [0, 0],
-        [radius - 0.02, 0],
-        [radius, 0.012],
-        [radius, 0.03],
-        [radius - 0.012, 0.038],
-        [0, 0.038],
-      ],
-      28,
-    ),
-    honey,
-    { at: [x, top - 0.038, z] },
-  );
-  kit.cylinder(parent, wood, x, z, [top - 0.07, top - 0.038], radius * 0.7);
-  addTurnedPedestal(kit, parent, x, z, top - 0.07);
-  for (const angle of [Math.PI / 4, -Math.PI / 4]) {
-    const cross = kit.mesh(parent, kit.roundedBox(0.44, 0.035, 0.05, 0.012), woodDark, {
-      at: [x, 0.018, z],
-    });
-    cross.rotation.y = angle;
-  }
-}
-
 /** 桌子的车削立柱：中间鼓、两头收。 */
 function addTurnedPedestal(kit: PropKit, parent: Object3D, x: number, z: number, height: number) {
   kit.mesh(
@@ -236,8 +190,8 @@ function addTurnedPedestal(kit: PropKit, parent: Object3D, x: number, z: number,
 export function addWallBench(
   kit: PropKit,
   parent: Object3D,
-  [x0, x1]: readonly [number, number],
-  [z0, z1]: readonly [number, number],
+  [x0, x1]: Range,
+  [z0, z1]: Range,
   cushions: readonly Material[],
 ) {
   const { wood, woodDark, honey, linen, cream } = kit.palette;
@@ -265,42 +219,286 @@ export function addWallBench(
   }
 }
 
-/** 扶手椅：布面的底座、鼓起的坐垫和靠背、两侧圆扶手，四只小木脚，搭一条抹茶色毯子。facing 同 addChair。 */
-export function addArmchair(kit: PropKit, parent: Object3D, x: number, z: number, facing: number) {
-  const { linen, cream, matcha, woodDark } = kit.palette;
-  const group = kit.mesh(parent, kit.roundedBox(0.62, 0.16, 0.56, 0.05), linen, {
-    at: [x, 0.13, z],
-  });
-  group.rotation.y = facing;
-  const local = (forward: number, side: number, y: number): [number, number, number] => [
-    x + Math.sin(facing) * forward + Math.cos(facing) * side,
-    y,
-    z + Math.cos(facing) * forward - Math.sin(facing) * side,
-  ];
-  const cushion = kit.mesh(parent, kit.roundedBox(0.44, 0.08, 0.42, 0.035), cream, {
-    at: local(0.04, 0, 0.24),
-  });
-  cushion.rotation.y = facing;
-  const back = kit.mesh(parent, kit.roundedBox(0.6, 0.36, 0.14, 0.06), linen, {
-    at: local(-0.22, 0, 0.36),
-  });
-  back.rotation.y = facing;
-  for (const side of [-0.26, 0.26]) {
-    const arm = kit.mesh(parent, kit.roundedBox(0.11, 0.2, 0.52, 0.05), linen, {
-      at: local(0.01, side, 0.29),
-    });
-    arm.rotation.y = facing;
-  }
-  const throwBlanket = kit.mesh(parent, kit.roundedBox(0.16, 0.3, 0.025, 0.01), matcha, {
-    at: local(-0.12, 0.08, 0.36),
-  });
-  throwBlanket.rotation.set(-0.35, facing, 0);
-  for (const forward of [-0.22, 0.22]) {
-    for (const side of [-0.24, 0.24]) {
-      const [legX, , legZ] = local(forward, side, 0);
-      kit.cylinder(parent, woodDark, legX, legZ, [0, 0.06], 0.025);
+/**
+ * 京都町家窄版箱阶段木楼梯：贴着右墙、从 z1 往后墙 z0 方向拾级而上通往二楼私宅。
+ * 踏步用木纹材质配黄铜防滑压条、踢面用竖条杉木、两侧带斜向深木梯帮，顶部挂三幅素雅布暖帘，
+ * 入口处设拦绳和「请勿入内」小木牌。
+ */
+export function addMachiyaStairs(
+  kit: PropKit,
+  parent: Object3D,
+  [x0, x1]: Range,
+  [z0, z1]: Range,
+  topY: number,
+  wallHeight: number,
+  materials: {
+    tread: Material;
+    riser: Material;
+    privateSign: Material;
+  },
+) {
+  const { wood, woodDark, woodLight, honey, brass, kraft, sage, matcha, shelfStrip } = kit.palette;
+  const stepCount = 7;
+  const landingDepth = 0.22;
+  const runLength = z1 - z0 - landingDepth;
+  const stepDepth = runLength / stepCount;
+  const stepHeight = topY / stepCount;
+  const centerX = (x0 + x1) / 2;
+
+  // 逐级踏步（世界坐标木纹）、竖条木踢面、踏步前缘黄铜防滑条与两侧阶梯梯帮
+  for (let i = 0; i < stepCount; i++) {
+    const sz1 = z1 - i * stepDepth;
+    const sz0 = sz1 - stepDepth;
+    const yBottom = i * stepHeight;
+    const yTop = (i + 1) * stepHeight;
+    // 竖条木踢面与踏步下方阴角暗槽
+    kit.box(
+      parent,
+      materials.riser,
+      [x0 + 0.045, x1 - 0.045],
+      [yBottom, yTop - 0.04],
+      [sz1 - 0.042, sz1 - 0.008],
+    );
+    kit.box(
+      parent,
+      woodDark,
+      [x0 + 0.045, x1 - 0.045],
+      [yTop - 0.054, yTop - 0.038],
+      [sz1 - 0.025, sz1 + 0.004],
+    );
+    // 带木纹的实木踏步板（前缘略挑出）
+    kit.box(
+      parent,
+      materials.tread,
+      [x0 + 0.04, x1 - 0.04],
+      [yTop - 0.038, yTop],
+      [sz0, sz1 + 0.018],
+    );
+    // 踏步前缘细黄铜防滑压条（ノンスリップ）
+    kit.box(
+      parent,
+      brass,
+      [x0 + 0.075, x1 - 0.075],
+      [yTop - 0.004, yTop + 0.006],
+      [sz1 - 0.006, sz1 + 0.014],
+      { cast: false },
+    );
+    // 左右两侧阶梯状深木梯帮（ささら桁），把每一级踏步镶进结构木框里
+    kit.box(parent, woodDark, [x0 + 0.01, x0 + 0.052], [yBottom, yTop + 0.055], [sz0, sz1 + 0.016]);
+    kit.box(parent, woodDark, [x1 - 0.052, x1 - 0.01], [yBottom, yTop + 0.055], [sz0, sz1 + 0.016]);
+    if (i >= 1) {
+      kit.box(parent, wood, [x0 + 0.04, x1], [0, yBottom], [sz0, sz1 - 0.04]);
     }
   }
+
+  // 顶层平台与后墙二楼门洞：深木内腔 + 顶部柔和微光 + 木杆三幅素雅布暖帘（のれん）
+  kit.box(parent, wood, [x0 + 0.04, x1], [0, topY - 0.04], [z0, z0 + landingDepth]);
+  kit.box(
+    parent,
+    materials.tread,
+    [x0 + 0.03, x1 - 0.03],
+    [topY - 0.04, topY],
+    [z0, z0 + landingDepth + 0.015],
+  );
+  kit.box(parent, woodDark, [x0, x0 + 0.065], [topY, wallHeight], [z0, z0 + 0.095]);
+  kit.box(parent, woodDark, [x1 - 0.065, x1], [topY, wallHeight], [z0, z0 + 0.095]);
+  kit.box(parent, woodDark, [x0, x1], [wallHeight - 0.06, wallHeight], [z0, z0 + 0.1]);
+  // 门洞深处暗木背板与门楣内侧的一缕柔和暖光（不再整块刺眼发白）
+  kit.box(parent, woodDark, [x0 + 0.065, x1 - 0.065], [topY, wallHeight - 0.06], [z0, z0 + 0.03]);
+  kit.box(
+    parent,
+    shelfStrip,
+    [x0 + 0.09, x1 - 0.09],
+    [wallHeight - 0.12, wallHeight - 0.075],
+    [z0 + 0.03, z0 + 0.05],
+    { cast: false, receive: false },
+  );
+  // 门帘木横杆与三片式苔绿/抹茶暖帘（留出两道清晰帘缝）
+  const rodY = wallHeight - 0.09;
+  const rodZ = z0 + 0.088;
+  kit.rod(parent, woodDark, [x0 + 0.04, rodY, rodZ], [x1 - 0.04, rodY, rodZ], 0.013);
+  const innerStart = x0 + 0.075;
+  const innerEnd = x1 - 0.075;
+  const gap = 0.026;
+  const panelW = (innerEnd - innerStart - gap * 2) / 3;
+  for (let i = 0; i < 3; i++) {
+    const px0 = innerStart + i * (panelW + gap);
+    const px1 = px0 + panelW;
+    const fabric = i === 1 ? matcha : sage;
+    // 顶部挂环深木色小折边 + 下垂布幅
+    kit.box(
+      parent,
+      woodDark,
+      [px0 + 0.01, px1 - 0.01],
+      [rodY - 0.018, rodY + 0.015],
+      [rodZ - 0.012, rodZ + 0.014],
+    );
+    kit.box(
+      parent,
+      fabric,
+      [px0, px1],
+      [wallHeight - 0.34, rodY - 0.014],
+      [rodZ - 0.008, rodZ + 0.012],
+    );
+  }
+
+  // 箱阶段侧面（朝 -x）的紧凑收纳格子：两层旧书格、前下抽屉、上后小门
+  const faceX = x0 + 0.04;
+  kit.box(parent, woodDark, [x0, faceX], [0, 0.06], [z0, z1 - stepDepth]);
+  for (const zPost of [z0 + 0.04, z0 + 0.62, z0 + 1.06]) {
+    const hPost = Math.min(topY - 0.06, ((z1 - zPost) / runLength) * topY);
+    kit.box(parent, woodDark, [x0, faceX + 0.02], [0.06, hPost], [zPost - 0.022, zPost + 0.022]);
+  }
+  kit.box(parent, woodDark, [x0 + 0.01, x0 + 0.2], [0.46, 0.5], [z0 + 0.04, z0 + 1.06]);
+  kit.box(parent, woodDark, [x0 + 0.01, x0 + 0.2], [0.92, 0.96], [z0 + 0.04, z0 + 0.62]);
+  addBookRow(kit, parent, "z", z0 + 0.08, x0 + 0.1, 0.06, 6, 52);
+  addBookRow(kit, parent, "z", z0 + 0.08, x0 + 0.1, 0.5, 5, 63);
+  kit.mesh(parent, kit.roundedBox(0.18, 0.18, 0.3, 0.025), kraft, {
+    at: [x0 + 0.1, 0.16, z0 + 0.84],
+  });
+  kit.mesh(parent, kit.roundedBox(0.028, 0.34, 0.36, 0.008), woodLight, {
+    at: [x0 + 0.025, 0.25, z1 - 0.4],
+  });
+  kit.box(parent, brass, [x0 - 0.008, x0 + 0.012], [0.24, 0.27], [z1 - 0.45, z1 - 0.35]);
+  kit.mesh(parent, kit.roundedBox(0.028, 0.4, 0.48, 0.008), woodLight, {
+    at: [x0 + 0.025, 1.18, z0 + 0.33],
+  });
+  kit.blob(parent, brass, [x0, 1.18, z0 + 0.48], [0.016, 0.016, 0.016]);
+
+  // 开放侧木扶手、平行副横档和竖栏杆
+  const railX = x0 + 0.036;
+  const startZ = z1 - 0.04;
+  const endZ = z0 + landingDepth;
+  const startRailY = 0.72;
+  const endRailY = topY + 0.4;
+  kit.box(
+    parent,
+    woodDark,
+    [railX - 0.028, railX + 0.028],
+    [0, startRailY + 0.04],
+    [startZ - 0.028, startZ + 0.028],
+  );
+  kit.blob(parent, honey, [railX, startRailY + 0.055, startZ], [0.036, 0.026, 0.036]);
+  kit.box(
+    parent,
+    woodDark,
+    [railX - 0.028, railX + 0.028],
+    [topY - 0.04, endRailY + 0.03],
+    [endZ - 0.028, endZ + 0.028],
+  );
+  kit.rod(parent, honey, [railX, startRailY, startZ], [railX, endRailY, endZ], 0.023);
+  kit.rod(
+    parent,
+    woodDark,
+    [railX, startRailY - 0.14, startZ],
+    [railX, endRailY - 0.14, endZ],
+    0.011,
+  );
+  for (let i = 1; i < stepCount; i++) {
+    const t = i / stepCount;
+    const bz = startZ + (endZ - startZ) * t;
+    const byBottom = i * stepHeight;
+    const byTop = startRailY + (endRailY - startRailY) * t;
+    kit.rod(parent, woodDark, [railX, byBottom, bz], [railX, byTop, bz], 0.011);
+  }
+
+  // 入口「私宅请勿入内」拦绳与小木牌：右侧配一根低木短柱，横拉麻绳并居中悬挂朱红字告示牌
+  const rightPostX = x1 - 0.046;
+  const barrierZ = z1 + 0.02;
+  kit.box(
+    parent,
+    woodDark,
+    [rightPostX - 0.026, rightPostX + 0.026],
+    [0, 0.64],
+    [startZ - 0.026, startZ + 0.026],
+  );
+  kit.blob(parent, honey, [rightPostX, 0.655, startZ], [0.032, 0.022, 0.032]);
+  kit.mesh(
+    parent,
+    kit.tube(
+      [
+        [railX, 0.56, barrierZ],
+        [centerX - 0.14, 0.51, barrierZ + 0.015],
+        [centerX + 0.14, 0.51, barrierZ + 0.015],
+        [rightPostX, 0.56, barrierZ],
+      ],
+      0.011,
+    ),
+    kraft,
+    { at: [0, 0, 0] },
+  );
+  kit.box(
+    parent,
+    woodDark,
+    [centerX - 0.2, centerX + 0.2],
+    [0.3, 0.53],
+    [barrierZ - 0.01, barrierZ + 0.015],
+  );
+  kit.box(
+    parent,
+    materials.privateSign,
+    [centerX - 0.185, centerX + 0.185],
+    [0.315, 0.515],
+    [barrierZ + 0.012, barrierZ + 0.02],
+    { cast: false },
+  );
+}
+
+/**
+ * 复古挂墙摆钟（振り子時計）：装在后墙面（朝 +z），木框表盘、黄铜表圈和下方的黄铜钟摆。
+ * 表针停在 16:40 左右（薄暮时刻）。
+ */
+export function addWallClock(kit: PropKit, parent: Object3D, x: number, y: number, z: number) {
+  const { woodDark, wood, brass, cream, black } = kit.palette;
+  // 上部表盘木箱与圆润顶盖
+  kit.mesh(parent, kit.roundedBox(0.32, 0.32, 0.08, 0.035), woodDark, {
+    at: [x, y + 0.16, z + 0.04],
+  });
+  kit.mesh(parent, kit.roundedBox(0.26, 0.26, 0.03, 0.02), wood, {
+    at: [x, y + 0.16, z + 0.075],
+  });
+  // 表盘与黄铜表圈
+  kit.mesh(
+    parent,
+    kit.lathe([
+      [0, 0],
+      [0.105, 0],
+      [0.105, 0.012],
+      [0, 0.012],
+    ]),
+    cream,
+    { at: [x, y + 0.16, z + 0.085], rotation: [Math.PI / 2, 0, 0], cast: false },
+  );
+  kit.mesh(parent, kit.torus(0.108, 0.011), brass, {
+    at: [x, y + 0.16, z + 0.095],
+    cast: false,
+  });
+  // 时针（约 4 点半方向）和分针（约 8 点方向）
+  kit.rod(parent, black, [x, y + 0.16, z + 0.1], [x + 0.045, y + 0.125, z + 0.1], 0.008);
+  kit.rod(parent, black, [x, y + 0.16, z + 0.1], [x - 0.068, y + 0.12, z + 0.1], 0.006);
+  kit.blob(parent, brass, [x, y + 0.16, z + 0.104], [0.012, 0.012, 0.01], { cast: false });
+
+  // 下部钟摆箱：木框、暗色内腔和黄铜圆摆
+  kit.box(parent, woodDark, [x - 0.12, x + 0.12], [y - 0.34, y + 0.02], [z, z + 0.075]);
+  kit.box(parent, black, [x - 0.085, x + 0.085], [y - 0.3, y - 0.01], [z + 0.055, z + 0.078], {
+    cast: false,
+  });
+  kit.rod(parent, brass, [x, y - 0.02, z + 0.084], [x + 0.018, y - 0.24, z + 0.084], 0.006);
+  kit.mesh(
+    parent,
+    kit.lathe([
+      [0, 0],
+      [0.036, 0],
+      [0.036, 0.012],
+      [0, 0.012],
+    ]),
+    brass,
+    { at: [x + 0.018, y - 0.24, z + 0.082], rotation: [Math.PI / 2, 0, 0], cast: false },
+  );
+  // 底部木饰托
+  kit.mesh(parent, kit.roundedBox(0.28, 0.04, 0.09, 0.012), woodDark, {
+    at: [x, y - 0.35, z + 0.045],
+  });
 }
 
 const BOOK_COLORS = [

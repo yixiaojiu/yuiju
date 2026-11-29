@@ -269,28 +269,27 @@ export function createLitLighting(cafe: LitCafeHandles) {
   const ambientLight = new AmbientLight("#2e3348", 0.28);
   lightGroup.add(hemiLight, ambientLight);
 
-  // 1. 窗光：从左墙外斜照进来，只能穿过两扇障子窗，窗格的影子落在长椅角前面的地上。
+  // 1. 窗光：从左墙外斜照进来，只能穿过两扇木格玻璃窗，窗格的影子落在长椅角前面的地上。
   const windowLight = new DirectionalLight("#ffcb7d", 5.0);
-  windowLight.position.set(-12, 7.5, 0.5);
-  windowLight.target.position.set(-2, 0, -0.8);
+  windowLight.position.set(-11, 7.2, 0.8);
+  windowLight.target.position.set(-1.5, 0, 0.25);
   windowLight.castShadow = true;
   windowLight.shadow.mapSize.set(2048, 2048);
-  windowLight.shadow.camera.left = -6.5;
-  windowLight.shadow.camera.right = 6.5;
-  windowLight.shadow.camera.top = 6.5;
-  windowLight.shadow.camera.bottom = -6.5;
+  windowLight.shadow.camera.left = -5.5;
+  windowLight.shadow.camera.right = 5.5;
+  windowLight.shadow.camera.top = 5.5;
+  windowLight.shadow.camera.bottom = -5.5;
   windowLight.shadow.camera.near = 3;
-  windowLight.shadow.camera.far = 24;
+  windowLight.shadow.camera.far = 22;
   windowLight.shadow.bias = -0.0005;
   windowLight.shadow.normalBias = 0.02;
   windowLight.shadow.radius = 2.4;
   lightGroup.add(windowLight, windowLight.target);
 
   // 2. 吧台主光：从客区上方斜照吧台，台面、器物和她的正面受光，吧台是全店最亮的地方。
-  // 灯挂在挡光顶板下面，顶板才不会挡住它。
-  const barSpot = new SpotLight("#ffbe70", 7.2, 6, Math.PI * 0.36, 0.72, 1.3);
-  barSpot.position.set(0.4, 2.3, 0.6);
-  barSpot.target.position.set(0.4, 0.3, -2.2);
+  const barSpot = new SpotLight("#ffbe70", 7.2, 5.6, Math.PI * 0.36, 0.72, 1.3);
+  barSpot.position.set(0.35, 2.3, 0.9);
+  barSpot.target.position.set(0.35, 0.3, -1.7);
   barSpot.castShadow = true;
   barSpot.shadow.mapSize.set(1024, 1024);
   barSpot.shadow.bias = -0.0004;
@@ -299,40 +298,34 @@ export function createLitLighting(cafe: LitCafeHandles) {
 
   // 3. 长椅角两张小桌的吊灯聚光
   const benchSpot = new SpotLight("#ffbe6e", 4.2, 3.6, Math.PI * 0.4, 0.76, 1.4);
-  benchSpot.position.set(-2.9, 1.9, -0.65);
-  benchSpot.target.position.set(-3.17, 0, -0.65);
+  benchSpot.position.set(-2.35, 1.9, 0.4);
+  benchSpot.target.position.set(-2.64, 0, 0.4);
   benchSpot.castShadow = true;
   benchSpot.shadow.mapSize.set(1024, 1024);
   benchSpot.shadow.bias = -0.0005;
   benchSpot.shadow.radius = 2.4;
   lightGroup.add(benchSpot, benchSpot.target);
 
-  // 暖色点光：吊灯、台灯、落地灯、壁灯、后厨门透出的光，weight 区分看得见的灯具和背景里的暗补光。
+  // 精简后的暖色点光：只保留与实体灯具和烛光一一对应的 9 处克制光源。
   const fills: { light: PointLight; weight: number }[] = [];
   for (const [x, y, z, dist, weight] of [
-    // 吧台三盏吊灯
-    [-0.55, 1.7, -1.0, 3.2, 1.2],
-    [0.45, 1.7, -1.0, 3.2, 1.2],
-    [1.45, 1.7, -1.0, 3.2, 1.2],
-    // 小桌的吊灯和中间圆桌的台灯
-    [-3.17, 1.2, -1.45, 2.4, 1.0],
-    [-3.17, 1.2, 0.15, 2.4, 1.0],
-    [0.72, 0.62, 0.9, 2.4, 1.1],
+    // 吧台两盏吊灯
+    [-0.65, 1.56, -0.54, 2.9, 1.1],
+    [1.15, 1.56, -0.54, 2.9, 1.1],
+    // 左墙长椅两张方桌的吊灯
+    [-2.64, 1.2, -0.25, 2.2, 0.85],
+    [-2.64, 1.2, 1.05, 2.2, 0.85],
     // 收银台台灯
-    [2.68, 0.75, -2.05, 2.4, 1.5],
-    // 黑板壁灯
-    [1.9, 1.6, -2.75, 2.4, 0.9],
-    // 后厨门纸格透出的光
-    [0.7, 1.2, -2.75, 2.8, 0.8],
-    // 阅读角落地灯和右墙壁灯
-    [3.8, 1.2, -2.42, 3.0, 1.5],
-    [3.75, 1.6, -1.85, 2.2, 0.7],
-    // 陈列架
-    [3.4, 1.5, 0.1, 3.0, 0.7],
-    // 窗边吧台的蜡烛
-    [-2.5, 0.75, 2.6, 2.0, 0.7],
-    // 店门口
-    [1.95, 1.7, 2.4, 3.0, 0.7],
+    [2.1, 0.75, -1.72, 2.1, 1.05],
+    // 后厨门纸格透出的微光
+    [0.6, 1.2, -2.18, 2.3, 0.5],
+    // 楼梯间中段暖壁灯
+    [3.04, 1.72, -1.55, 2.8, 1.0],
+    // 右墙推拉门内侧柔和门光：轻照石砖土間、风铃与葉丸小窝，不加多余灯球
+    [2.95, 1.5, 1.15, 2.9, 0.72],
+    // 前墙两张双人桌的小台灯与烛光
+    [-2.03, 0.62, 1.94, 2.4, 0.95],
+    [0.29, 0.65, 1.92, 2.2, 0.7],
   ] as const) {
     const p = new PointLight("#ffba66", 1.55 * weight, dist, 1.65);
     p.position.set(x, y, z);
@@ -366,10 +359,10 @@ export function createLitLighting(cafe: LitCafeHandles) {
     cafe.windowBackdropMaterial.emissive.set(tuning.windowBackdropColor);
     cafe.windowBackdropMaterial.emissiveIntensity = tuning.windowBackdropIntensity;
 
-    barSpot.intensity = tuning.pendantIntensity * 3.8;
-    benchSpot.intensity = tuning.pendantIntensity * 2.3;
+    barSpot.intensity = tuning.pendantIntensity * 3.1;
+    benchSpot.intensity = tuning.pendantIntensity * 1.85;
     for (const fill of fills) {
-      fill.light.intensity = tuning.pendantIntensity * 0.92 * fill.weight;
+      fill.light.intensity = tuning.pendantIntensity * 0.85 * fill.weight;
     }
     for (const light of shadowCasters) {
       light.shadow.radius = tuning.shadowSoftness;

@@ -45,7 +45,7 @@ import { PixelRenderPass } from "./lit-pixel-pass";
 import { createLitTextures } from "./lit-textures";
 import { LIT_PRESETS, type LitTuning, type ToneMappingName } from "./lit-tuning";
 
-const VIEW_GRID = { width: 336, height: 190, minScale: 3 };
+const VIEW_GRID = { width: 268, height: 158, minScale: 3 };
 const TONE_MAPPINGS: Record<ToneMappingName, ToneMapping> = {
   neutral: NeutralToneMapping,
   aces: ACESFilmicToneMapping,
@@ -179,7 +179,7 @@ export class LitCafeStage {
   /** 按住 Shift 时跑步。 */
   private running = false;
   // 开局站在吧台里、后厨门前，面朝顾客。facing 是世界里的朝向角度。
-  private readonly self = { x: 0.7, z: -2.05, facing: 0 };
+  private readonly self = { x: 0.6, z: -1.52, facing: 0 };
   /** 相机环绕和对准的中心，每帧跟着玩家重新算。 */
   private readonly viewCenter = new Vector3();
   /** 相机要转到的档位：每档 90°，不取模，往一个方向连续转几圈也能顺着转过去。 */
@@ -712,6 +712,7 @@ export class LitCafeStage {
         (side) => WALL_OUTWARD[side][0] * sinYaw + WALL_OUTWARD[side][1] * cosYaw > 0.01,
       ),
     );
+    this.cafe.setOverheadVisible(this.elevationDegrees === 0);
   }
 
   private resize = () => {

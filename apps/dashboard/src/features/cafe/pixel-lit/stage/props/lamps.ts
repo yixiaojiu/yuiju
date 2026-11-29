@@ -2,7 +2,7 @@ import type { Object3D } from "three";
 import type { PropKit } from "./prop-shapes";
 
 /**
- * 灯具：乳白玻璃吊灯、台灯、落地灯、壁灯、蜡烛。灯罩用自发光材质，灯光本身由 lit-lighting 按灯具位置放置。
+ * 灯具：乳白玻璃吊灯、台灯、壁灯、蜡烛。灯罩用自发光材质，灯光本身由 lit-lighting 按灯具位置放置。
  */
 
 /** 吊灯：吊线从 topY 垂下，黄铜灯头，钟形乳白玻璃罩，罩口在 y。 */
@@ -78,35 +78,6 @@ export function addDeskLamp(
     ]),
     fabricShade,
     { at: [x, y, z], cast: false, receive: false },
-  );
-}
-
-/** 落地灯：铸铁圆底、细灯杆、鼓形布罩。 */
-export function addFloorLamp(kit: PropKit, parent: Object3D, x: number, z: number, height: number) {
-  const { iron, brass, fabricShade } = kit.palette;
-  kit.mesh(
-    parent,
-    kit.lathe([
-      [0, 0],
-      [0.14, 0],
-      [0.13, 0.03],
-      [0.03, 0.05],
-      [0, 0.05],
-    ]),
-    iron,
-    { at: [x, 0, z] },
-  );
-  kit.cylinder(parent, brass, x, z, [0.05, height - 0.1], 0.016);
-  kit.mesh(
-    parent,
-    kit.lathe([
-      [0.17, 0],
-      [0.16, 0.2],
-      [0.15, 0.22],
-      [0, 0.22],
-    ]),
-    fabricShade,
-    { at: [x, height - 0.18, z], cast: false, receive: false },
   );
 }
 

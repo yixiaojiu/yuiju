@@ -17,41 +17,30 @@ import {
   addRecordPlayer,
 } from "./props/appliances";
 import {
-  addArmchair,
   addBarStool,
   addBookRow,
   addChair,
-  addHighStool,
-  addRoundTable,
+  addFoxBed,
+  addMachiyaStairs,
   addSquareTable,
   addWallBench,
+  addWallClock,
 } from "./props/furniture";
-import { addCandle, addDeskLamp, addFloorLamp, addPendant, addWallSconce } from "./props/lamps";
-import {
-  addDriedFlowers,
-  addFloorPlant,
-  addKokedama,
-  addSmallPlant,
-  addTrailingPlant,
-} from "./props/plants";
+import { addCandle, addDeskLamp, addPendant, addWallSconce } from "./props/lamps";
+import { addFloorPlant, addKokedama, addSmallPlant, addTrailingPlant } from "./props/plants";
 import { createPropKit, type Range } from "./props/prop-shapes";
 import {
-  addBeanBag,
   addBeanJar,
   addBowlStack,
-  addBreadBasket,
   addBudVase,
   addCakeStand,
   addCupAndSaucer,
   addGooseneckKettle,
-  addMilkPitcher,
   addMug,
-  addPlateStack,
-  addPot,
-  addPourOverStand,
-  addSiphon,
+  addPuddingCompote,
   addTeaCanister,
   addTetsubin,
+  addWindChime,
 } from "./props/vessels";
 
 type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -62,94 +51,88 @@ export const LIT_PIXEL = 0.028;
 const TEXEL = 2 * LIT_PIXEL;
 
 /**
- * 店面 8 米宽、6 米深。墙、门、家具统一按角色比例缩：角色约 1.8 头身、身高约 1.1 米，
- * 墙高 2.4 米，吧台台面 0.4 米，店门 1.75 米高。
+ * 紧缩的京都小喫茶店：6.8 米宽、4.8 米深。墙、门、家具统一按角色比例缩：
+ * 角色约 1.8 头身、身高约 1.1 米，墙高 2.4 米，吧台台面 0.4 米，店门 1.75 米高。
  */
 export const LIT_ROOM = {
-  minX: -4,
-  maxX: 4,
-  minZ: -3,
-  maxZ: 3,
+  minX: -3.4,
+  maxX: 3.4,
+  minZ: -2.4,
+  maxZ: 2.4,
   wallHeight: 2.4,
 } as const;
 
 const BAR_TOP = 0.4;
-/** 吧台主段：和后墙平行，面向客区。 */
-const BAR_MAIN = { minX: -1.6, maxX: 2.4, minZ: -1.6, maxZ: -1.1 } as const;
-/** 吧台右端折回后墙的一段，和主段的转角处是收银台。 */
-const BAR_TURN = { minX: 2.4, maxX: 2.95, minZ: -2.5, maxZ: -1.1 } as const;
+/** 吧台主段：3 米宽，略向右移让出左端腰门的宽敞出口。 */
+const BAR_MAIN = { minX: -1.15, maxX: 1.85, minZ: -1.12, maxZ: -0.64 } as const;
+/** 吧台右端折回后墙的一段，和主段的转角处是复古收银台。 */
+const BAR_TURN = { minX: 1.85, maxX: 2.35, minZ: -1.94, maxZ: -0.64 } as const;
 /** 后墙操作台，后厨门左右各一段。 */
-const WORKTOP_LEFT = { minX: -1.6, maxX: 0.1, minZ: LIT_ROOM.minZ, maxZ: -2.5 } as const;
-const WORKTOP_RIGHT = { minX: 1.3, maxX: 2.95, minZ: LIT_ROOM.minZ, maxZ: -2.5 } as const;
+const WORKTOP_LEFT = { minX: -1.15, maxX: 0.05, minZ: LIT_ROOM.minZ, maxZ: -1.94 } as const;
+const WORKTOP_RIGHT = { minX: 1.15, maxX: 2.35, minZ: LIT_ROOM.minZ, maxZ: -1.94 } as const;
 /** 后厨推拉门在后墙上的左右范围。 */
-const KITCHEN_DOOR: Range = [0.2, 1.2];
+const KITCHEN_DOOR: Range = [0.15, 1.05];
 /** 腰门：吧台主段左端到后墙操作台之间，吧台内外唯一的通道。 */
-const GATE = { x: -1.6, minZ: WORKTOP_LEFT.maxZ, maxZ: BAR_MAIN.minZ } as const;
-/** 吧台凳的 x 坐标，凳子中心离吧台外沿 0.36 米。 */
-const STOOL_X = [-1.05, -0.05, 0.95, 1.95] as const;
-const STOOL_Z = BAR_MAIN.maxZ + 0.36;
-/** 店门在前墙上的左右范围，高 1.75 米。 */
-const SHOP_DOOR: Range = [1.5, 2.4];
-const DOOR_HEIGHT = 1.75;
-/** 障子窗：左墙长椅上方两扇，前墙窗边吧台上方一扇。u 是沿墙的坐标。 */
-const LEFT_WINDOWS: readonly Range[] = [
-  [-1.95, -0.95],
-  [-0.35, 0.65],
-];
-const FRONT_WINDOW: Range = [-3.4, -1.6];
-const WINDOW_Y: Range = [0.85, 1.85];
+const GATE = { x: -1.15, minZ: WORKTOP_LEFT.maxZ, maxZ: BAR_MAIN.minZ } as const;
+/** 吧台凳的 x 坐标：3 张客位留足用餐空间，右端空出放收银机。 */
+const STOOL_X = [-0.65, 0.15, 0.95] as const;
+const STOOL_Z = BAR_MAIN.maxZ + 0.34;
 
-const BENCH = { minX: LIT_ROOM.minX, maxX: -3.5, minZ: -2.2, maxZ: 0.9 } as const;
-const BENCH_TABLE_Z = [-1.45, 0.15] as const;
-const BENCH_TABLE = { x: -3.17, width: 0.5, depth: 0.55, top: 0.34 } as const;
-const BENCH_CHAIR_X = -2.55;
-const CENTER_TABLE = { x: 0.6, z: 1.0, radius: 0.32, top: 0.36 } as const;
-const CENTER_CHAIR_X = [0.05, 1.15] as const;
-const WINDOW_COUNTER = {
-  minX: -3.6,
-  maxX: -1.4,
-  minZ: 2.65,
-  maxZ: LIT_ROOM.maxZ,
-  top: 0.42,
-} as const;
-const WINDOW_STOOL_X = [-3.0, -2.0] as const;
-const WINDOW_STOOL_Z = 2.35;
-const LOW_BOOKCASE = {
-  minX: 3.05,
-  maxX: 3.95,
+/** 右后角通往二楼私宅的窄版京都町家箱阶段木楼梯（宽 0.70 米，入口带拦绳与请勿入内木牌）。 */
+const STAIRS = { minX: 2.68, maxX: 3.38, minZ: -2.38, maxZ: -0.78 } as const;
+/** 右墙前半段的双扇木格玻璃推拉门（引き戸），默认正面视角下门、土間、伞架和风铃一并可见。 */
+const SHOP_DOOR: Range = [0.44, 1.52];
+const DOOR_HEIGHT = 1.75;
+
+/** 町家木格玻璃窗：仅设在左墙两扇（承接斜射窗光），前墙改为素雅实墙。 */
+const LEFT_WINDOWS: readonly Range[] = [
+  [-0.85, 0.05],
+  [0.45, 1.35],
+];
+const WINDOW_Y: Range = [0.88, 1.82];
+
+/** 左后角矮木书柜，贴着后墙不占腰门外走道。 */
+const LEFT_CABINET = {
+  minX: -2.85,
+  maxX: -1.85,
   minZ: LIT_ROOM.minZ,
-  maxZ: -2.65,
-  top: 0.8,
+  maxZ: -2.06,
+  top: 0.78,
 } as const;
-const ARMCHAIR = { x: 3.5, z: -1.85 } as const;
-const FLOOR_LAMP = { x: 3.8, z: -2.42 } as const;
-const DISPLAY_SHELF = { minZ: -0.9, maxZ: 1.1, depth: 0.38 } as const;
-const DISPLAY_CRATE = {
-  minX: 2.65,
-  maxX: 3.25,
-  minZ: 2.65,
-  maxZ: LIT_ROOM.maxZ,
-  top: 0.45,
-} as const;
-const UMBRELLA_STAND = { x: 1.0, z: 2.8 } as const;
-const PLANTS = [
-  { x: -3.6, z: -2.6, scale: 0.9 },
-  { x: -3.65, z: 1.45, scale: 0.7 },
-  { x: 3.6, z: 2.6, scale: 0.85 },
+/** 左墙长椅卡座整体靠前，给后侧腰门出口留出完全无阻挡的通行空间。 */
+const BENCH = { minX: LIT_ROOM.minX, maxX: -2.96, minZ: -0.78, maxZ: 1.62 } as const;
+const BENCH_TABLE_Z = [-0.25, 1.05] as const;
+const BENCH_TABLE = { x: -2.64, width: 0.46, depth: 0.5, top: 0.34 } as const;
+const BENCH_CHAIR_X = -2.12;
+
+/** 前墙两张紧凑的临窗双人木桌，中间留出走道。 */
+const FRONT_TABLES = [
+  { x: -1.85, z: 1.86, width: 0.74, depth: 0.48, top: 0.35, chairs: [-2.42, -1.28] as const },
+  { x: 0.45, z: 1.86, width: 0.74, depth: 0.48, top: 0.35, chairs: [-0.12, 1.02] as const },
 ] as const;
 
-export const LIT_WALKABLE = { minX: -3.75, maxX: 3.75, minZ: -2.75, maxZ: 2.75 } as const;
+const UMBRELLA_STAND = { x: 3.16, z: -0.08 } as const;
+/** 右前店门南侧角落：葉丸的小窝和水碗。 */
+const FOX_BED = { x: 2.94, z: 2.04 } as const;
+const PLANTS = [
+  { x: -3.14, z: -2.1, scale: 0.68 },
+  { x: 2.02, z: 2.06, scale: 0.68 },
+] as const;
+
+export const LIT_WALKABLE = { minX: -3.15, maxX: 3.15, minZ: -2.15, maxZ: 2.15 } as const;
 export const LIT_CUSTOMER_RADIUS = 0.24;
 
 /**
  * 走不过去的家具，按外沿算。吧台主段、折回段和后墙操作台围出店员区，后厨门前留空；
- * 腰门不挡：现在键盘操作的就是店员本人，她可以从腰门进出。凳子不挡，人可以从旁边挤过去。
+ * 腰门不挡：键盘操作的就是店员本人，她可以从腰门顺畅走出客区。吧台凳不挡，人可以从旁边挤过去。
  */
 export const LIT_OBSTACLES: readonly Rect[] = [
   BAR_MAIN,
   BAR_TURN,
   WORKTOP_LEFT,
   WORKTOP_RIGHT,
+  { minX: STAIRS.minX, maxX: STAIRS.maxX, minZ: STAIRS.minZ, maxZ: STAIRS.maxZ + 0.06 },
+  LEFT_CABINET,
   BENCH,
   ...BENCH_TABLE_Z.map((z) => ({
     minX: BENCH_TABLE.x - BENCH_TABLE.width / 2,
@@ -163,50 +146,37 @@ export const LIT_OBSTACLES: readonly Rect[] = [
     minZ: z - 0.18,
     maxZ: z + 0.18,
   })),
-  {
-    minX: CENTER_TABLE.x - CENTER_TABLE.radius,
-    maxX: CENTER_TABLE.x + CENTER_TABLE.radius,
-    minZ: CENTER_TABLE.z - CENTER_TABLE.radius,
-    maxZ: CENTER_TABLE.z + CENTER_TABLE.radius,
-  },
-  ...CENTER_CHAIR_X.map((x) => ({
-    minX: x - 0.2,
-    maxX: x + 0.2,
-    minZ: CENTER_TABLE.z - 0.18,
-    maxZ: CENTER_TABLE.z + 0.18,
-  })),
-  WINDOW_COUNTER,
-  LOW_BOOKCASE,
-  {
-    minX: ARMCHAIR.x - 0.31,
-    maxX: ARMCHAIR.x + 0.31,
-    minZ: ARMCHAIR.z - 0.28,
-    maxZ: ARMCHAIR.z + 0.28,
-  },
-  {
-    minX: FLOOR_LAMP.x - 0.14,
-    maxX: FLOOR_LAMP.x + 0.14,
-    minZ: FLOOR_LAMP.z - 0.14,
-    maxZ: FLOOR_LAMP.z + 0.14,
-  },
-  {
-    minX: LIT_ROOM.maxX - DISPLAY_SHELF.depth,
-    maxX: LIT_ROOM.maxX,
-    minZ: DISPLAY_SHELF.minZ,
-    maxZ: DISPLAY_SHELF.maxZ,
-  },
-  DISPLAY_CRATE,
+  ...FRONT_TABLES.flatMap((table) => [
+    {
+      minX: table.x - table.width / 2,
+      maxX: table.x + table.width / 2,
+      minZ: table.z - table.depth / 2,
+      maxZ: table.z + table.depth / 2,
+    },
+    ...table.chairs.map((cx) => ({
+      minX: cx - 0.2,
+      maxX: cx + 0.2,
+      minZ: table.z - 0.18,
+      maxZ: table.z + 0.18,
+    })),
+  ]),
   {
     minX: UMBRELLA_STAND.x - 0.12,
     maxX: UMBRELLA_STAND.x + 0.12,
     minZ: UMBRELLA_STAND.z - 0.12,
     maxZ: UMBRELLA_STAND.z + 0.12,
   },
+  {
+    minX: FOX_BED.x - 0.28,
+    maxX: FOX_BED.x + 0.28,
+    minZ: FOX_BED.z - 0.24,
+    maxZ: FOX_BED.z + 0.24,
+  },
   ...PLANTS.map((plant) => ({
-    minX: plant.x - 0.3 * plant.scale,
-    maxX: plant.x + 0.3 * plant.scale,
-    minZ: plant.z - 0.3 * plant.scale,
-    maxZ: plant.z + 0.3 * plant.scale,
+    minX: plant.x - 0.28 * plant.scale,
+    maxX: plant.x + 0.28 * plant.scale,
+    minZ: plant.z - 0.28 * plant.scale,
+    maxZ: plant.z + 0.28 * plant.scale,
   })),
 ].map((rect) => ({
   minX: rect.minX - 0.04,
@@ -228,20 +198,21 @@ const WALL_INWARD: Record<LitWallSide, readonly [number, number]> = {
 
 export type LitCafeHandles = {
   root: Group;
-  /** 障子窗的纸面：随调光参数改颜色和亮度。 */
+  /** 玻璃窗的发光背板：随调光参数改颜色和亮度。 */
   windowBackdropMaterial: MeshStandardMaterial;
-  /** 左墙两扇障子窗的洞口，窗光的光柱从这里照进来。 */
+  /** 左墙两扇木格玻璃窗的洞口，窗光的光柱从这里照进来。 */
   sunWindows: { z: Range; y: Range }[];
   pendantPositions: Vector3[];
   steamAnchors: Vector3[];
   cutAwayWalls: (near: readonly LitWallSide[]) => void;
+  /** 只在 0° 平视时显示吧台上方 L 型木吊架，其余俯视角仅保留吊灯。 */
+  setOverheadVisible: (visible: boolean) => void;
   dispose: () => void;
 };
 
 /**
- * 日式喫茶店：建筑、家具、器皿和自发光灯具全部由 3D 几何体搭成，投射并接收阴影。
- * 这里负责布局：墙、地面、吧台，并把 props/ 里的道具摆到位置上。
- * 布局和每面墙的分工见 coverage/咖啡馆交互/场景美术.md。
+ * 京都町家风袖珍老喫茶店（薄暮咖啡馆一楼）：
+ * 建筑、家具、私宅窄楼梯、门口风铃与器皿全部由 3D 几何体搭成，投射并接收阴影。
  */
 export function buildLitCafe(textures: LitTextures, materials: LitMaterials): LitCafeHandles {
   const root = new Group();
@@ -263,34 +234,36 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
   const barFloor = materials.worldMaterial(textures.barFloorColor, TEXEL, 0.74);
   const doma = materials.worldMaterial(textures.domaColor, TEXEL, 0.9);
   const woodSlats = materials.worldMaterial(textures.woodSlatsColor, TEXEL, 0.82);
-  const honey = materials.worldMaterial(textures.honeyWoodColor, TEXEL, 0.54);
-  const wallMat = materials.worldMaterial(textures.creamWallColor, TEXEL, 0.9);
-  const chalkboard = materials.material("#ffffff", {
-    map: textures.chalkboardColor,
-    roughness: 0.88,
+  const honey = materials.worldMaterial(textures.honeyWoodColor, TEXEL, 0.56);
+  const wallMat = materials.worldMaterial(textures.plasterWallColor, TEXEL, 0.92);
+  const woodMenu = materials.material("#ffffff", {
+    map: textures.woodMenuColor,
+    roughness: 0.84,
   });
-  const painting = materials.material("#ffffff", { map: textures.paintingWarm, roughness: 0.82 });
+  const privateSign = materials.material("#ffffff", {
+    map: textures.privateSignColor,
+    roughness: 0.85,
+  });
+  const painting = materials.material("#ffffff", { map: textures.paintingWarm, roughness: 0.84 });
   const windowBackdropMaterial = materials.material("#ffe6b3", {
     emissive: "#ffe09e",
-    emissiveIntensity: 2.25,
-    roughness: 1,
+    emissiveIntensity: 1.25,
+    roughness: 0.55,
   });
-  const kitchenPaper = materials.material("#f5eedc", {
-    emissive: "#ffa84d",
-    emissiveIntensity: 0.95,
-    roughness: 0.9,
+  const kitchenPaper = materials.material("#f2e8d4", {
+    emissive: "#ffa448",
+    emissiveIntensity: 0.48,
+    roughness: 0.88,
   });
-  const frostedGlass = materials.material("#f3e6cc", {
-    emissive: "#ffcf8a",
-    emissiveIntensity: 0.35,
-    roughness: 0.6,
+  const frostedGlass = materials.material("#efe2c6", {
+    emissive: "#ffc982",
+    emissiveIntensity: 0.42,
+    roughness: 0.45,
   });
   const wallShadow = materials.shadowOnly();
   const noShadow = { cast: false, receive: false };
 
   // --- 墙 ---
-  // 四面墙各自一组，挂在墙上的窗、门、置物架、黑板跟着墙放在同一组。
-  // 转动视角时，挡在镜头前面的墙整组藏起来，换成一道贴地的木收边。
   const walls = Object.fromEntries(WALL_SIDES.map((side) => [side, new Group()])) as Record<
     LitWallSide,
     Group
@@ -303,6 +276,15 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
     wallTrims[side].visible = false;
     root.add(walls[side], wallTrims[side]);
   }
+
+  // 右后角私宅木楼梯独立成组：正面和左侧视角完整展示，右墙或后墙被切掉时隐藏。
+  const stairGroup = new Group();
+  const stairTrim = new Group();
+  stairTrim.visible = false;
+  // 吧台上方 L 型悬挂木吊架：只在 0° 平视时显示，其余俯视角隐藏，避免挡住后墙杯柜和菜单。
+  const overheadShelf = new Group();
+  overheadShelf.visible = false;
+  root.add(stairGroup, stairTrim, overheadShelf);
 
   /** 墙面坐标换成世界坐标：u 沿墙（前后墙是 x，左右墙是 z），d 从墙的内表面往店里量。 */
   const wallPoint = (side: LitWallSide, u: number, d: number): [number, number] => {
@@ -338,10 +320,7 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
       shadow,
     );
   };
-  /**
-   * 墙体和窗格：画面上的那份跟着墙藏、不投影子，另放一份只投影子的替身在根节点上。
-   * 藏起来的物体不再挡光，没有替身的话，转到哪面墙被藏，窗光就从那面墙整片照进来。
-   */
+
   const wallShell = (side: LitWallSide, mat: Material, u: Range, y: Range, d: Range) => {
     onWall(side, mat, u, y, d, { cast: false, receive: true });
     const [ax, az] = wallPoint(side, u[0], d[0]);
@@ -356,7 +335,6 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
     );
   };
 
-  // 墙面下半截是竖条木护墙板，0.8 米处一道木腰线，上面是奶油色墙面，底下踢脚线，顶上一道木压顶。
   const WAINSCOT = 0.8;
   const wallPiece = (side: LitWallSide, u: Range, [y0, y1]: Range) => {
     if (y0 < WAINSCOT) {
@@ -366,8 +344,13 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
       wallShell(side, wallMat, u, [Math.max(y0, WAINSCOT), y1], [-0.14, 0]);
     }
   };
-  /** 一整面墙，openings 是窗洞（按 u 从小到大），窗洞让窗光透进来。 */
-  const buildWall = (side: LitWallSide, [uMin, uMax]: Range, openings: readonly Range[]) => {
+
+  const buildWall = (
+    side: LitWallSide,
+    [uMin, uMax]: Range,
+    openings: readonly Range[],
+    pillars: readonly number[],
+  ) => {
     let u = uMin;
     for (const opening of openings) {
       wallPiece(side, [u, opening[0]], [0, LIT_ROOM.wallHeight]);
@@ -377,6 +360,7 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
     }
     wallPiece(side, [u, uMax], [0, LIT_ROOM.wallHeight]);
     onWall(side, p.woodDark, [uMin, uMax], [WAINSCOT, WAINSCOT + 0.05], [-0.14, 0.03]);
+    onWall(side, p.woodDark, [uMin, uMax], [1.96, 2.02], [-0.14, 0.03]);
     onWall(side, p.woodDark, [uMin, uMax], [0, 0.08], [-0.14, 0.02]);
     onWall(
       side,
@@ -385,6 +369,9 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
       [LIT_ROOM.wallHeight, LIT_ROOM.wallHeight + 0.1],
       [-0.18, 0.04],
     );
+    for (const pu of pillars) {
+      onWall(side, p.woodDark, [pu - 0.045, pu + 0.045], [0, LIT_ROOM.wallHeight], [-0.14, 0.035]);
+    }
     const [ax, az] = wallPoint(side, uMin - 0.14, -0.14);
     const [bx, bz] = wallPoint(side, uMax + 0.14, 0);
     box(
@@ -396,12 +383,13 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
       { cast: false, receive: true },
     );
   };
-  buildWall("back", [LIT_ROOM.minX - 0.14, LIT_ROOM.maxX + 0.14], []);
-  buildWall("front", [LIT_ROOM.minX - 0.14, LIT_ROOM.maxX + 0.14], [FRONT_WINDOW]);
-  buildWall("left", [LIT_ROOM.minZ, LIT_ROOM.maxZ], LEFT_WINDOWS);
-  buildWall("right", [LIT_ROOM.minZ, LIT_ROOM.maxZ], []);
-  // 店不做天花板，镜头从上方看进来；但窗光是从高处斜照的，没有顶就会越过墙头照满整个店。
-  // 放一块只投影子的顶板，窗光只能从窗洞照进来。
+
+  buildWall("back", [LIT_ROOM.minX - 0.14, LIT_ROOM.maxX + 0.14], [], [-3.35, -1.24, 2.42, 3.35]);
+  buildWall("front", [LIT_ROOM.minX - 0.14, LIT_ROOM.maxX + 0.14], [], [-3.35, -0.8, 1.5, 3.35]);
+  buildWall("left", [LIT_ROOM.minZ, LIT_ROOM.maxZ], LEFT_WINDOWS, [-2.35, -1.05, 0.25, 2.35]);
+  buildWall("right", [LIT_ROOM.minZ, LIT_ROOM.maxZ], [], [-2.35, -0.72, 0.3, 2.35]);
+
+  // 挡光顶板：保证窗光只从窗洞斜照进店里。
   box(
     root,
     wallShadow,
@@ -411,57 +399,82 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
     { cast: true, receive: false },
   );
 
-  /** 障子窗：窗洞里一层发光的纸，室内一侧压着木格子，窗台挑出一点。 */
-  const addShoji = (side: LitWallSide, [u0, u1]: Range) => {
+  /** 町家木格玻璃窗：较宽的深木外框与疏朗厚实的木窗格，磨砂玻璃面承接外光并响应调光。 */
+  const addLatticeWindow = (side: LitWallSide, [u0, u1]: Range) => {
     const [y0, y1] = WINDOW_Y;
+    const width = u1 - u0;
     onWall(side, windowBackdropMaterial, [u0, u1], [y0, y1], [-0.1, -0.07], noShadow);
-    wallShell(side, p.woodDark, [u0 - 0.06, u1 + 0.06], [y0 - 0.06, y0], [-0.14, 0.08]);
-    wallShell(side, p.woodDark, [u0 - 0.06, u1 + 0.06], [y1, y1 + 0.06], [-0.14, 0.04]);
-    wallShell(side, p.woodDark, [u0 - 0.06, u0], [y0, y1], [-0.14, 0.04]);
-    wallShell(side, p.woodDark, [u1, u1 + 0.06], [y0, y1], [-0.14, 0.04]);
-    const columns = Math.round((u1 - u0) / 0.2);
+    wallShell(side, p.woodDark, [u0 - 0.07, u1 + 0.07], [y0 - 0.065, y0], [-0.14, 0.1]);
+    wallShell(side, p.woodDark, [u0 - 0.06, u1 + 0.06], [y1, y1 + 0.065], [-0.14, 0.045]);
+    wallShell(side, p.woodDark, [u0 - 0.065, u0], [y0, y1], [-0.14, 0.045]);
+    wallShell(side, p.woodDark, [u1, u1 + 0.065], [y0, y1], [-0.14, 0.045]);
+    const columns = width > 1.3 ? 4 : 3;
     for (let i = 1; i < columns; i++) {
-      const u = u0 + ((u1 - u0) * i) / columns;
-      wallShell(side, p.wood, [u - 0.016, u + 0.016], [y0, y1], [-0.07, -0.03]);
+      const u = u0 + (width * i) / columns;
+      const thick = i === columns / 2 ? 0.03 : 0.022;
+      wallShell(side, p.woodDark, [u - thick, u + thick], [y0, y1], [-0.07, -0.015]);
     }
-    for (let i = 1; i < 4; i++) {
-      const y = y0 + ((y1 - y0) * i) / 4;
-      wallShell(side, p.wood, [u0, u1], [y - 0.016, y + 0.016], [-0.07, -0.03]);
+    for (const ratio of [0.38, 0.72]) {
+      const y = y0 + (y1 - y0) * ratio;
+      wallShell(side, p.woodDark, [u0, u1], [y - 0.022, y + 0.022], [-0.07, -0.015]);
     }
   };
   for (const window of LEFT_WINDOWS) {
-    addShoji("left", window);
+    addLatticeWindow("left", window);
   }
-  addShoji("front", FRONT_WINDOW);
 
-  // --- 地面：客区木地板，吧台内深一档的木地板，门口石砖土間，两块地毯 ---
+  // --- 地面：老木地板、吧台内深一档地板、右前门口石砖土間、左卡座素雅编织长垫 ---
   box(root, woodFloor, [LIT_ROOM.minX, LIT_ROOM.maxX], [-0.16, 0], [LIT_ROOM.minZ, LIT_ROOM.maxZ], {
     cast: false,
     receive: true,
   });
   addFloorPatch(barFloor, [BAR_MAIN.minX, BAR_TURN.maxX], [LIT_ROOM.minZ, BAR_MAIN.maxZ], 0.003);
-  addFloorPatch(doma, [1.15, 2.75], [2.3, LIT_ROOM.maxZ], 0.003);
-  addFloorPatch(materials.material("#7d583a", { roughness: 0.95 }), [1.6, 2.3], [2.4, 2.85], 0.006);
+  addFloorPatch(doma, [2.62, LIT_ROOM.maxX], [0.18, 1.75], 0.003);
+  addFloorPatch(
+    materials.material("#694a32", { roughness: 0.95 }),
+    [2.92, 3.34],
+    [0.6, 1.28],
+    0.006,
+  );
   const rugSize = (texture: DataTexture) => [
     texture.image.width * TEXEL,
     texture.image.height * TEXEL,
   ];
-  const [rugW, rugD] = rugSize(textures.rugColor);
-  addFloorPatch(
-    materials.material("#ffffff", { map: textures.rugColor, roughness: 0.95 }),
-    [CENTER_TABLE.x - rugW / 2, CENTER_TABLE.x + rugW / 2],
-    [CENTER_TABLE.z - rugD / 2, CENTER_TABLE.z + rugD / 2],
-    0.006,
-  );
   const [benchRugW, benchRugD] = rugSize(textures.benchRugColor);
   addFloorPatch(
     materials.material("#ffffff", { map: textures.benchRugColor, roughness: 0.95 }),
     [BENCH.maxX, BENCH.maxX + benchRugW],
-    [-0.65 - benchRugD / 2, -0.65 + benchRugD / 2],
+    [0.4 - benchRugD / 2, 0.4 + benchRugD / 2],
     0.006,
   );
 
-  // ===== 后墙吧台内：操作台、顶天置物架、后厨门、黑板、唱片机 =====
+  // ===== 左后角：矮木茶箪笥/书柜、复古挂墙摆钟、克制绿植（不挡腰门出口） =====
+  addFloorPlant(kit, root, PLANTS[0].x, PLANTS[0].z, PLANTS[0].scale, 1);
+  const lc = LEFT_CABINET;
+  const lcZ = (lc.minZ + lc.maxZ) / 2;
+  box(root, p.woodDark, [lc.minX, lc.maxX], [0, 0.06], [lc.minZ, lc.maxZ]);
+  for (const x of [lc.minX, lc.maxX - 0.035]) {
+    box(root, p.wood, [x, x + 0.035], [0.06, lc.top], [lc.minZ, lc.maxZ]);
+  }
+  box(root, p.wood, [lc.minX, lc.maxX], [0.4, 0.43], [lc.minZ, lc.maxZ]);
+  box(root, p.woodDark, [lc.minX, lc.maxX], [0.06, lc.top], [lc.minZ, lc.minZ + 0.025]);
+  kit.mesh(
+    root,
+    kit.roundedBox(lc.maxX - lc.minX + 0.04, 0.035, lc.maxZ - lc.minZ + 0.03, 0.01),
+    p.honey,
+    { at: [(lc.minX + lc.maxX) / 2, lc.top + 0.017, lcZ] },
+  );
+  addBookRow(kit, root, "x", lc.minX + 0.05, lcZ, 0.06, 8, 21);
+  addBookRow(kit, root, "x", lc.minX + 0.05, lcZ, 0.43, 6, 34);
+  kit.mesh(root, kit.roundedBox(0.22, 0.16, 0.2, 0.03), p.kraft, {
+    at: [lc.maxX - 0.16, 0.51, lcZ],
+  });
+  addTetsubin(kit, root, -2.62, lc.top + 0.035, lcZ);
+  addBudVase(kit, root, -2.32, lc.top + 0.035, lcZ, p.porcelain, p.violet);
+  addBowlStack(kit, root, -2.04, lc.top + 0.035, lcZ);
+  addWallClock(kit, walls.back, -2.35, 1.48, LIT_ROOM.minZ);
+
+  // ===== 后墙吧台内：操作台、老喫茶杯柜（カップボード）、后厨格子拉门、唱片机、木札菜单 =====
   const top = BAR_TOP;
   for (const worktop of [WORKTOP_LEFT, WORKTOP_RIGHT]) {
     box(
@@ -495,16 +508,15 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
   }
   const leftZ = (WORKTOP_LEFT.minZ + WORKTOP_LEFT.maxZ) / 2;
   const rightZ = (WORKTOP_RIGHT.minZ + WORKTOP_RIGHT.maxZ) / 2;
-  addEspressoMachine(kit, root, -1.0, top, leftZ - 0.03);
-  addGrinder(kit, root, -0.38, top, leftZ);
-  addMilkPitcher(kit, root, -0.1, top, leftZ + 0.08);
-  addRecordPlayer(kit, root, 1.62, top, rightZ);
-  addRecordCrate(kit, root, 2.17, top, rightZ - 0.02);
-  addGooseneckKettle(kit, root, 2.55, top, rightZ + 0.04);
-  addTeaCanister(kit, root, 2.82, top, rightZ - 0.08, p.azuki, p.cream);
+  // 左段操作台：复古拉杆式意式咖啡机、磨豆机、细嘴手冲壶（所有冲煮器物收在后操作台）
+  addEspressoMachine(kit, root, -0.78, top, leftZ - 0.02);
+  addGrinder(kit, root, -0.32, top, leftZ);
+  addGooseneckKettle(kit, root, -0.08, top, leftZ + 0.04);
+  addRecordPlayer(kit, root, 1.48, top, rightZ);
+  addRecordCrate(kit, root, 2.04, top, rightZ - 0.02);
 
-  // 左段上方的顶天置物架：三层架板，每层手工排的器物，板下一条暖光灯带
-  const shelfDepth = 0.3;
+  // 左段上方老喫茶店杯柜（カップボード）
+  const shelfDepth = 0.28;
   const shelfZ = LIT_ROOM.minZ + shelfDepth / 2;
   const shelf = walls.back;
   const addBackShelf = ([x0, x1]: Range, y: number, depth: number) => {
@@ -512,7 +524,7 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
     onWall(
       "back",
       p.shelfStrip,
-      [x0 + 0.06, x1 - 0.06],
+      [x0 + 0.05, x1 - 0.05],
       [y - 0.064, y - 0.05],
       [0.04, 0.08],
       noShadow,
@@ -521,42 +533,26 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
   for (const y of [1.0, 1.42, 1.84]) {
     addBackShelf([WORKTOP_LEFT.minX, WORKTOP_LEFT.maxX], y, shelfDepth);
   }
-  for (const x of [WORKTOP_LEFT.minX + 0.03, WORKTOP_LEFT.maxX - 0.03]) {
-    onWall("back", p.woodDark, [x - 0.03, x + 0.03], [top, LIT_ROOM.wallHeight], [0, shelfDepth]);
+  for (const x of [WORKTOP_LEFT.minX + 0.03, -0.55, WORKTOP_LEFT.maxX - 0.03]) {
+    onWall("back", p.woodDark, [x - 0.025, x + 0.025], [top, 2.26], [0, shelfDepth]);
   }
-  // 第一层：豆罐、马克杯、碗
-  addBeanJar(kit, shelf, -1.45, 1.0, shelfZ);
-  addBeanJar(kit, shelf, -1.25, 1.0, shelfZ);
-  addBeanJar(kit, shelf, -1.05, 1.0, shelfZ, 0.8);
-  addMug(kit, shelf, -0.78, 1.0, shelfZ + 0.02, p.matcha, true);
-  addMug(kit, shelf, -0.6, 1.0, shelfZ - 0.02, p.porcelain, true);
-  addBowlStack(kit, shelf, -0.28, 1.0, shelfZ);
-  // 第二层：书、座钟、茶筒、小盆栽
-  addBookRow(kit, shelf, "x", -1.55, shelfZ, 1.42, 5, 3);
-  box(shelf, p.wood, [-1.12, -0.94], [1.42, 1.66], [shelfZ - 0.08, shelfZ + 0.06]);
-  kit.mesh(
-    shelf,
-    kit.lathe([
-      [0, 0],
-      [0.065, 0],
-      [0.065, 0.012],
-      [0, 0.012],
-    ]),
-    p.cream,
-    { at: [-1.03, 1.57, shelfZ + 0.06], rotation: [Math.PI / 2, 0, 0] },
-  );
-  addTeaCanister(kit, shelf, -0.75, 1.42, shelfZ, p.matcha, p.cream);
-  addTeaCanister(kit, shelf, -0.58, 1.42, shelfZ, p.azuki, p.kraft);
-  addSmallPlant(kit, shelf, -0.25, 1.42, shelfZ, p.terracotta, 5);
-  // 第三层：垂吊藤蔓、豆罐、相框
-  addTrailingPlant(kit, shelf, -1.4, 1.84, shelfZ, WALL_INWARD.back, 2);
-  addBeanJar(kit, shelf, -1.1, 1.84, shelfZ, 1.1);
-  addBeanJar(kit, shelf, -0.88, 1.84, shelfZ, 0.9);
-  box(shelf, p.woodDark, [-0.62, -0.42], [1.84, 2.1], [shelfZ - 0.04, shelfZ - 0.01]);
-  box(shelf, p.cream, [-0.59, -0.45], [1.87, 2.07], [shelfZ - 0.01, shelfZ]);
-  addTrailingPlant(kit, shelf, -0.2, 1.84, shelfZ, WALL_INWARD.back, 9);
+  onWall("back", p.woodDark, [WORKTOP_LEFT.minX, WORKTOP_LEFT.maxX], [2.24, 2.3], [0, shelfDepth]);
+  // 第一层：成排瓷咖啡杯碟
+  addCupAndSaucer(kit, shelf, -0.94, 1.0, shelfZ + 0.01);
+  addCupAndSaucer(kit, shelf, -0.71, 1.0, shelfZ + 0.01);
+  addCupAndSaucer(kit, shelf, -0.35, 1.0, shelfZ + 0.01);
+  addMug(kit, shelf, -0.12, 1.0, shelfZ, p.sage, true);
+  // 第二层：玻璃豆罐与茶筒
+  addBeanJar(kit, shelf, -0.94, 1.42, shelfZ);
+  addBeanJar(kit, shelf, -0.72, 1.42, shelfZ, 0.88);
+  addTeaCanister(kit, shelf, -0.36, 1.42, shelfZ, p.matcha, p.cream);
+  addTeaCanister(kit, shelf, -0.16, 1.42, shelfZ, p.azuki, p.kraft);
+  // 第三层：旧书、小盆栽与垂叶
+  addBookRow(kit, shelf, "x", -1.07, shelfZ, 1.84, 5, 3);
+  addSmallPlant(kit, shelf, -0.38, 1.84, shelfZ, p.terracotta, 5);
+  addTrailingPlant(kit, shelf, -0.14, 1.84, shelfZ, WALL_INWARD.back, 9);
 
-  // 后厨推拉门：下半截木板，上半截木格压纸，透出厨房的暖光
+  // 后厨格子推拉门
   const [doorL, doorR] = KITCHEN_DOOR;
   onWall("back", p.woodDark, [doorL - 0.06, doorR + 0.06], [0, DOOR_HEIGHT + 0.06], [0, 0.04]);
   onWall("back", woodSlats, [doorL, doorR], [0.02, 0.7], [0.03, 0.07]);
@@ -569,53 +565,34 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
     noShadow,
   );
   for (const u of [doorL + (doorR - doorL) / 3, doorL + ((doorR - doorL) * 2) / 3]) {
-    onWall("back", p.wood, [u - 0.018, u + 0.018], [0.72, DOOR_HEIGHT], [0.05, 0.08]);
+    onWall("back", p.woodDark, [u - 0.016, u + 0.016], [0.72, DOOR_HEIGHT], [0.05, 0.08]);
   }
   for (const y of [1.06, 1.4]) {
-    onWall("back", p.wood, [doorL, doorR], [y - 0.018, y + 0.018], [0.05, 0.08]);
+    onWall("back", p.woodDark, [doorL, doorR], [y - 0.016, y + 0.016], [0.05, 0.08]);
   }
   onWall("back", p.woodDark, [doorL, doorR], [0.68, 0.74], [0.04, 0.08]);
   onWall("back", p.brass, [doorR - 0.12, doorR - 0.08], [0.9, 1.0], [0.07, 0.09]);
 
-  // 右段上方：黑板菜单、壁灯、一层墙搁板
-  const boardW = textures.chalkboardColor.image.width * LIT_PIXEL;
-  const boardH = textures.chalkboardColor.image.height * LIT_PIXEL;
-  const boardX = 1.45;
+  // 右段上方：京都老店木札菜单、暖壁灯、一层素雅木搁板
+  const menuW = textures.woodMenuColor.image.width * LIT_PIXEL;
+  const menuH = textures.woodMenuColor.image.height * LIT_PIXEL;
+  const menuX = 1.35;
   onWall(
     "back",
     p.woodDark,
-    [boardX - 0.04, boardX + boardW + 0.04],
-    [0.96, 1.04 + boardH],
+    [menuX - 0.035, menuX + menuW + 0.035],
+    [0.98, 1.05 + menuH],
     [0, 0.03],
   );
-  onWall("back", chalkboard, [boardX, boardX + boardW], [1.0, 1.0 + boardH], [0.02, 0.05], {
+  onWall("back", woodMenu, [menuX, menuX + menuW], [1.015, 1.015 + menuH], [0.02, 0.05], {
     cast: false,
   });
-  addWallSconce(kit, shelf, [boardX + boardW / 2, 1.62, LIT_ROOM.minZ + 0.02], WALL_INWARD.back);
-  addBackShelf([WORKTOP_RIGHT.minX, WORKTOP_RIGHT.maxX], 1.95, 0.28);
-  const upperZ = LIT_ROOM.minZ + 0.14;
-  addSmallPlant(kit, shelf, 1.45, 1.95, upperZ, p.porcelain, 11);
-  addBookRow(kit, shelf, "x", 1.65, upperZ, 1.95, 4, 8);
-  addBeanJar(kit, shelf, 2.1, 1.95, upperZ);
-  addBowlStack(kit, shelf, 2.38, 1.95, upperZ);
-  addTrailingPlant(kit, shelf, 2.7, 1.95, upperZ, WALL_INWARD.back, 14);
-
-  // 后厨门和右段上方一串小灯，每颗 2×2 像素
-  for (let i = 0; i <= 8; i++) {
-    const t = i / 8;
-    const x =
-      Math.round((KITCHEN_DOOR[0] + t * (WORKTOP_RIGHT.maxX - KITCHEN_DOOR[0])) / LIT_PIXEL) *
-      LIT_PIXEL;
-    const y = 2.32 - Math.sin(t * Math.PI) * 0.1;
-    onWall(
-      "back",
-      p.bulb,
-      [x - LIT_PIXEL, x + LIT_PIXEL],
-      [y - LIT_PIXEL, y + LIT_PIXEL],
-      [0.04, 0.1],
-      noShadow,
-    );
-  }
+  addBackShelf([WORKTOP_RIGHT.minX, WORKTOP_RIGHT.maxX], 1.94, 0.25);
+  const upperZ = LIT_ROOM.minZ + 0.125;
+  addBookRow(kit, shelf, "x", 1.22, upperZ, 1.94, 5, 8);
+  addBeanJar(kit, shelf, 1.76, 1.94, upperZ);
+  addSmallPlant(kit, shelf, 2.02, 1.94, upperZ, p.porcelain, 11);
+  addTrailingPlant(kit, shelf, 2.22, 1.94, upperZ, WALL_INWARD.back, 14);
 
   // ===== 吧台：主段加右端折回段，左端腰门 =====
   for (const part of [BAR_MAIN, BAR_TURN]) {
@@ -648,7 +625,7 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
   ] as const) {
     box(root, p.woodDark, [x - 0.06, x + 0.06], [0, top + 0.03], [z - 0.06, z + 0.06]);
   }
-  // 腰门：下半截木板，上半截疏朗的木栅，顶上一条台面同色的压顶，门轴一侧两枚黄铜合页
+  // 腰门：下半截木板，上半截疏朗木栅，顶上压顶，黄铜合页
   box(
     root,
     woodSlats,
@@ -677,33 +654,133 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
     );
   }
 
-  // 吧台台面：手冲架、蛋糕、虹吸壶、小碟、面包篮、蜡烛、一轮插；第二张凳子前一杯刚做好的咖啡
-  const innerZ = BAR_MAIN.minZ + 0.16;
-  addPourOverStand(kit, root, -1.35, top, innerZ);
-  addCakeStand(kit, root, -0.55, top, innerZ + 0.06);
-  addSiphon(kit, root, 0.32, top, innerZ);
-  addSiphon(kit, root, 0.58, top, innerZ + 0.04);
-  addPlateStack(kit, root, 0.95, top, innerZ, 4);
-  addBreadBasket(kit, root, 1.45, top, innerZ + 0.04);
-  addCandle(kit, root, 1.78, top, BAR_MAIN.maxZ - 0.14);
-  addBudVase(kit, root, 2.15, top, innerZ, p.sage, p.violet);
-  addCupAndSaucer(kit, root, STOOL_X[1], top, BAR_MAIN.maxZ - 0.14);
-  // 收银台：转角上的收银机、折回段上的台灯
-  addCashRegister(kit, root, 2.68, top, BAR_MAIN.minZ + 0.25);
-  addDeskLamp(kit, root, 2.68, top, -2.05, 0.9);
+  // 吧台主段顾客侧保持干净整洁供客人用餐；右端原第四张凳位改为收银区，收银机面向吧台内侧（-z）的悠乃
+  addCashRegister(kit, root, 1.62, top, -0.88, Math.PI);
+  // 折回段台面：小台灯照亮收银角，甜点展示（草莓蛋糕、复古布丁）放在折回段不占客位
+  addDeskLamp(kit, root, 2.1, top, -1.72, 0.85);
+  addCakeStand(kit, root, 2.1, top, -1.28);
+  addPuddingCompote(kit, root, 2.1, top, -0.9);
 
+  // 3 张皮面吧台凳，留出充裕的用餐间距
   for (const x of STOOL_X) {
     addBarStool(kit, root, x, STOOL_Z, 0.32);
   }
 
-  // ===== 吊灯：吧台外沿三盏，长椅角两张小桌上方各一盏 =====
-  // 吊线从墙顶高度垂下来，在画面上是一条竖线，会划过它后方的东西，所以吊灯只挂在不挡人的地方：
-  // 吧台的灯挂在台面外沿、顾客一侧，30° 俯视下灯罩和吊线都落在店员头顶以上；小桌的灯贴着左墙。
-  // 中间的小圆桌不挂吊灯，用台灯。
+  // ===== 右后角：窄版京都町家箱阶段私宅木楼梯 + 入口拦绳与「请勿入内」木牌 =====
+  addMachiyaStairs(
+    kit,
+    stairGroup,
+    [STAIRS.minX, STAIRS.maxX],
+    [STAIRS.minZ, STAIRS.maxZ],
+    1.92,
+    LIT_ROOM.wallHeight,
+    { tread: honey, riser: woodSlats, privateSign },
+  );
+  box(
+    stairTrim,
+    p.woodDark,
+    [STAIRS.minX, STAIRS.maxX],
+    [-0.16, 0.012],
+    [STAIRS.minZ, STAIRS.maxZ + 0.05],
+    { cast: false, receive: true },
+  );
+  // 楼梯间右侧墙面：全店唯一一盏壁灯，柔和照亮木纹踏步与黄铜防滑条；沿坡度挂两幅小木框画
+  addWallSconce(kit, walls.right, [LIT_ROOM.maxX - 0.02, 1.78, -1.55], WALL_INWARD.right);
+  for (const [uz, uy] of [
+    [-1.12, 1.24],
+    [-1.98, 1.66],
+  ] as const) {
+    onWall("right", p.woodDark, [uz - 0.13, uz + 0.13], [uy - 0.11, uy + 0.11], [0, 0.028]);
+    onWall("right", p.cream, [uz - 0.1, uz + 0.1], [uy - 0.08, uy + 0.08], [0.022, 0.036], {
+      cast: false,
+    });
+    onWall("right", p.woodLight, [uz - 0.07, uz + 0.07], [uy - 0.055, uy + 0.02], [0.032, 0.04], {
+      cast: false,
+    });
+  }
+
+  // ===== 吧台上方 L 型悬挂木吊架（仅 0° 平视显示）：深木吊柱、蜂蜜色厚木板、豆罐/旧书/陶杯/垂吊藤蔓 =====
+  const ohMain = { minX: BAR_MAIN.minX, maxX: BAR_TURN.maxX, minZ: -1.08, maxZ: -0.68 } as const;
+  const ohTurn = { minX: 1.9, maxX: BAR_TURN.maxX, minZ: -1.94, maxZ: -1.08 } as const;
+  const ohY = 2.08;
+  for (const part of [ohMain, ohTurn]) {
+    // 吊架厚木层板与底边深木收边
+    box(
+      overheadShelf,
+      p.woodDark,
+      [part.minX, part.maxX],
+      [ohY - 0.1, ohY - 0.075],
+      [part.minZ, part.maxZ],
+    );
+    box(
+      overheadShelf,
+      honey,
+      [part.minX - 0.015, part.maxX + 0.015],
+      [ohY - 0.075, ohY],
+      [part.minZ - 0.015, part.maxZ + 0.015],
+    );
+    // 顶部细木框梁，勾勒出悬挂木架轮廓
+    box(
+      overheadShelf,
+      p.woodDark,
+      [part.minX, part.maxX],
+      [LIT_ROOM.wallHeight - 0.04, LIT_ROOM.wallHeight],
+      [part.minZ, part.maxZ],
+    );
+  }
+  // 吊架底面内侧暖色小灯带
+  box(
+    overheadShelf,
+    p.shelfStrip,
+    [ohMain.minX + 0.08, ohMain.maxX - 0.12],
+    [ohY - 0.112, ohY - 0.1],
+    [ohMain.minZ + 0.08, ohMain.minZ + 0.12],
+    noShadow,
+  );
+  // 转角与端点的吊杆立柱（从层板连到屋顶）
+  for (const [px, pz] of [
+    [ohMain.minX + 0.03, ohMain.minZ + 0.03],
+    [ohMain.minX + 0.03, ohMain.maxZ - 0.03],
+    [0.35, ohMain.maxZ - 0.03],
+    [ohMain.maxX - 0.03, ohMain.maxZ - 0.03],
+    [ohTurn.minX + 0.03, ohTurn.minZ + 0.03],
+    [ohTurn.maxX - 0.03, ohTurn.minZ + 0.03],
+  ] as const) {
+    box(
+      overheadShelf,
+      p.woodDark,
+      [px - 0.025, px + 0.025],
+      [ohY - 0.08, LIT_ROOM.wallHeight],
+      [pz - 0.025, pz + 0.025],
+    );
+  }
+  // 主段架面摆件（豆罐、旧书、陶杯、叠碗、小盆栽和两束垂吊藤蔓）
+  const ohMainZ = (ohMain.minZ + ohMain.maxZ) / 2;
+  addTrailingPlant(kit, overheadShelf, -1.0, ohY, ohMain.maxZ - 0.08, WALL_INWARD.back, 31);
+  addBookRow(kit, overheadShelf, "x", -0.82, ohMainZ, ohY, 5, 41);
+  addBeanJar(kit, overheadShelf, -0.28, ohY, ohMainZ, 0.85);
+  addBeanJar(kit, overheadShelf, -0.06, ohY, ohMainZ, 0.95);
+  addBeanJar(kit, overheadShelf, 0.16, ohY, ohMainZ, 0.85);
+  addSmallPlant(kit, overheadShelf, 0.46, ohY, ohMainZ, p.terracotta, 45);
+  addMug(kit, overheadShelf, 0.72, ohY, ohMainZ, p.porcelain, true);
+  addMug(kit, overheadShelf, 0.92, ohY, ohMainZ, p.matcha, true);
+  addBowlStack(kit, overheadShelf, 1.2, ohY, ohMainZ);
+  addBookRow(kit, overheadShelf, "x", 1.44, ohMainZ, ohY, 4, 47);
+  addTrailingPlant(kit, overheadShelf, 1.96, ohY, ohMain.maxZ - 0.08, WALL_INWARD.back, 53);
+  // 折回段架面摆件
+  const ohTurnX = (ohTurn.minX + ohTurn.maxX) / 2;
+  addTeaCanister(kit, overheadShelf, ohTurnX, ohY, -1.72, p.azuki, p.cream);
+  addTeaCanister(kit, overheadShelf, ohTurnX, ohY, -1.5, p.matcha, p.cream);
+  addBeanJar(kit, overheadShelf, ohTurnX, ohY, -1.26, 0.88);
+  // 吊架不投影子，避免在 0° 平视时挡掉吧台主聚光灯
+  overheadShelf.traverse((obj) => {
+    obj.castShadow = false;
+  });
+
+  // ===== 吊灯：吧台外沿两盏（对称错开角色头顶），左墙长椅两张方桌上方各一盏 =====
   const pendantCoords: readonly [number, number, number][] = [
-    [-0.55, 1.9, BAR_MAIN.maxZ + 0.1],
-    [0.45, 1.9, BAR_MAIN.maxZ + 0.1],
-    [1.45, 1.9, BAR_MAIN.maxZ + 0.1],
+    [-0.65, 1.74, BAR_MAIN.maxZ + 0.1],
+    [1.15, 1.74, BAR_MAIN.maxZ + 0.1],
     [BENCH_TABLE.x, 1.38, BENCH_TABLE_Z[0]],
     [BENCH_TABLE.x, 1.38, BENCH_TABLE_Z[1]],
   ];
@@ -713,67 +790,13 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
     pendantPositions.push(new Vector3(x, y, z));
   }
 
-  // ===== 后墙吧台外：左角大绿植和干花、挂画；右角阅读角 =====
-  addFloorPlant(kit, root, PLANTS[0].x, PLANTS[0].z, PLANTS[0].scale, 1);
-  for (const [i, [x, bloom]] of (
-    [
-      [-3.05, p.azuki],
-      [-2.75, p.violet],
-      [-2.45, p.cream],
-    ] as const
-  ).entries()) {
-    addDriedFlowers(kit, walls.back, [x, 2.05, LIT_ROOM.minZ], WALL_INWARD.back, bloom, i * 3);
-  }
-  const paintW = textures.paintingWarm.image.width * LIT_PIXEL;
-  const paintH = textures.paintingWarm.image.height * LIT_PIXEL;
-  const addPainting = (side: LitWallSide, u: number, y: number) => {
-    onWall(
-      side,
-      p.woodDark,
-      [u - 0.03, u + paintW + 0.03],
-      [y - 0.03, y + paintH + 0.03],
-      [0, 0.03],
-    );
-    onWall(side, painting, [u, u + paintW], [y, y + paintH], [0.02, 0.045], { cast: false });
-  };
-  addPainting("back", -2.6, 1.15);
-
-  const bc = LOW_BOOKCASE;
-  const bookZ = (bc.minZ + bc.maxZ) / 2;
-  box(root, p.wood, [bc.minX, bc.maxX], [0, 0.05], [bc.minZ, bc.maxZ]);
-  for (const x of [bc.minX, bc.maxX - 0.03]) {
-    box(root, p.wood, [x, x + 0.03], [0, bc.top], [bc.minZ, bc.maxZ]);
-  }
-  box(root, p.wood, [bc.minX, bc.maxX], [0.4, 0.43], [bc.minZ, bc.maxZ]);
-  box(root, p.woodDark, [bc.minX, bc.maxX], [0.05, bc.top], [bc.minZ, bc.minZ + 0.02]);
-  kit.mesh(
-    root,
-    kit.roundedBox(bc.maxX - bc.minX + 0.04, 0.035, bc.maxZ - bc.minZ + 0.03, 0.01),
-    p.honey,
-    {
-      at: [(bc.minX + bc.maxX) / 2, bc.top + 0.017, bookZ],
-    },
-  );
-  addBookRow(kit, root, "x", bc.minX + 0.05, bookZ, 0.05, 9, 21);
-  addBookRow(kit, root, "x", bc.minX + 0.05, bookZ, 0.43, 6, 34);
-  kit.mesh(root, kit.roundedBox(0.24, 0.16, 0.22, 0.03), p.kraft, {
-    at: [bc.maxX - 0.18, 0.51, bookZ],
-  });
-  box(root, p.woodDark, [3.15, 3.36], [bc.top + 0.035, bc.top + 0.24], [bookZ - 0.03, bookZ]);
-  box(root, p.cream, [3.18, 3.33], [bc.top + 0.06, bc.top + 0.21], [bookZ, bookZ + 0.004]);
-  addBudVase(kit, root, 3.55, bc.top + 0.035, bookZ, p.terracotta, p.blush);
-  addCandle(kit, root, 3.8, bc.top + 0.035, bookZ);
-  addPainting("back", 3.2, 1.3);
-  addArmchair(kit, root, ARMCHAIR.x, ARMCHAIR.z, 0);
-  addFloorLamp(kit, root, FLOOR_LAMP.x, FLOOR_LAMP.z, 1.35);
-
-  // ===== 左墙：障子窗下的长椅角 =====
+  // ===== 左墙：木格玻璃窗下的素雅长椅卡座（前移腾出腰门外空间） =====
   addWallBench(
     kit,
     root,
     [BENCH.minX, BENCH.maxX],
     [BENCH.minZ, BENCH.maxZ],
-    [p.matcha, p.azuki, p.matcha, p.azuki],
+    [p.sage, p.linen, p.sage, p.linen],
   );
   for (const z of BENCH_TABLE_Z) {
     addSquareTable(
@@ -788,109 +811,108 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
     addChair(kit, root, BENCH_CHAIR_X, z, -Math.PI / 2, p.sage);
   }
   const [t0, t1] = BENCH_TABLE_Z;
-  addCupAndSaucer(kit, root, BENCH_TABLE.x + 0.08, BENCH_TABLE.top, t0 + 0.08);
-  addCandle(kit, root, BENCH_TABLE.x - 0.12, BENCH_TABLE.top, t0 - 0.14);
-  addBudVase(kit, root, BENCH_TABLE.x - 0.1, BENCH_TABLE.top, t1 - 0.12, p.porcelain, p.azuki);
+  addCandle(kit, root, BENCH_TABLE.x - 0.08, BENCH_TABLE.top, t0 - 0.08);
+  addBudVase(kit, root, BENCH_TABLE.x - 0.1, BENCH_TABLE.top, t1 - 0.1, p.porcelain, p.azuki);
   addKokedama(kit, root, BENCH_TABLE.x + 0.1, BENCH_TABLE.top, t1 + 0.1);
-  addDriedFlowers(kit, walls.left, [LIT_ROOM.minX, 2.1, -0.65], WALL_INWARD.left, p.violet, 7);
-  addDriedFlowers(kit, walls.left, [LIT_ROOM.minX, 2.1, 1.0], WALL_INWARD.left, p.blush, 11);
-  addFloorPlant(kit, root, PLANTS[1].x, PLANTS[1].z, PLANTS[1].scale, 4);
+  // 两扇窗之间挂一幅素雅暮色山水小画
+  const paintW = textures.paintingWarm.image.width * LIT_PIXEL;
+  const paintH = textures.paintingWarm.image.height * LIT_PIXEL;
+  onWall(
+    "left",
+    p.woodDark,
+    [0.25 - paintW / 2 - 0.03, 0.25 + paintW / 2 + 0.03],
+    [1.18 - 0.03, 1.18 + paintH + 0.03],
+    [0, 0.03],
+  );
+  onWall(
+    "left",
+    painting,
+    [0.25 - paintW / 2, 0.25 + paintW / 2],
+    [1.18, 1.18 + paintH],
+    [0.02, 0.045],
+    { cast: false },
+  );
 
-  // ===== 中间：小圆桌和两把椅子 =====
-  addRoundTable(kit, root, CENTER_TABLE.x, CENTER_TABLE.z, CENTER_TABLE.radius, CENTER_TABLE.top);
-  addChair(kit, root, CENTER_CHAIR_X[0], CENTER_TABLE.z, Math.PI / 2, p.azuki);
-  addChair(kit, root, CENTER_CHAIR_X[1], CENTER_TABLE.z, -Math.PI / 2, p.matcha);
-  addCupAndSaucer(kit, root, CENTER_TABLE.x - 0.14, CENTER_TABLE.top, CENTER_TABLE.z + 0.04);
-  addDeskLamp(kit, root, CENTER_TABLE.x + 0.12, CENTER_TABLE.top, CENTER_TABLE.z - 0.1, 0.65);
-
-  // ===== 右墙：顶天陈列架（出售的豆袋、汤吞杯、茶筒、陶器、苔玉） =====
-  const ds = DISPLAY_SHELF;
-  const dsX = LIT_ROOM.maxX - ds.depth / 2;
-  const display = walls.right;
-  onWall("right", p.wood, [ds.minZ, ds.maxZ], [0, 0.1], [0, ds.depth]);
-  for (const z of [ds.minZ, ds.maxZ]) {
-    onWall("right", p.woodDark, [z - 0.03, z + 0.03], [0, 2.05], [0, ds.depth]);
-  }
-  for (const y of [0.55, 1.0, 1.45, 1.9]) {
-    onWall("right", p.woodDark, [ds.minZ, ds.maxZ], [y - 0.04, y], [0, ds.depth]);
-    onWall(
-      "right",
-      p.shelfStrip,
-      [ds.minZ + 0.06, ds.maxZ - 0.06],
-      [y - 0.054, y - 0.04],
-      [0.04, 0.08],
-      noShadow,
-    );
-  }
-  for (let i = 0; i < 6; i++) {
-    addBeanBag(
-      kit,
-      display,
-      dsX,
-      0.1,
-      ds.minZ + 0.2 + i * 0.32,
-      "-x",
-      i % 2 === 0 ? p.cream : p.matcha,
-    );
-  }
-  for (let i = 0; i < 6; i++) {
-    addMug(
-      kit,
-      display,
-      dsX,
-      0.55,
-      ds.minZ + 0.18 + i * 0.32,
-      [p.porcelain, p.sage, p.azuki][i % 3],
-      false,
-    );
-  }
-  for (let i = 0; i < 4; i++) {
-    addTeaCanister(
-      kit,
-      display,
-      dsX,
-      1.0,
-      ds.minZ + 0.25 + i * 0.5,
-      [p.azuki, p.matcha][i % 2],
-      p.cream,
-    );
-  }
-  addKokedama(kit, display, dsX, 1.45, ds.minZ + 0.3);
-  addBowlStack(kit, display, dsX, 1.45, ds.minZ + 0.75);
-  addPot(kit, display, dsX, 1.45, ds.minZ + 1.2, 0.08, 0.16, p.sage);
-  addBowlStack(kit, display, dsX, 1.45, ds.minZ + 1.65);
-  addTrailingPlant(kit, display, dsX, 1.9, ds.minZ + 0.25, WALL_INWARD.right, 17);
-  addBookRow(kit, display, "z", ds.minZ + 0.55, dsX, 1.9, 6, 44);
-  addTrailingPlant(kit, display, dsX, 1.9, ds.maxZ - 0.3, WALL_INWARD.right, 23);
-  addPainting("right", 1.6, 1.2);
-  addWallSconce(kit, walls.right, [LIT_ROOM.maxX, 1.55, -1.85], WALL_INWARD.right);
-
-  // ===== 前墙：店门、土間、挂衣钩和伞架、陈列箱、窗边吧台 =====
+  // ===== 右墙前半段：双扇京都町家木格玻璃推拉门（引き戸）、门口风铃、挂衣钩、伞架、土間 =====
   const [shopL, shopR] = SHOP_DOOR;
   const shopMid = (shopL + shopR) / 2;
-  onWall("front", p.woodDark, [shopL - 0.07, shopR + 0.07], [0, DOOR_HEIGHT + 0.07], [0, 0.04]);
-  onWall("front", p.wood, [shopL, shopR], [0, DOOR_HEIGHT], [0.03, 0.08]);
-  onWall("front", frostedGlass, [shopL + 0.18, shopR - 0.18], [1.25, 1.58], [0.07, 0.09], noShadow);
-  onWall("front", p.woodDark, [shopMid - 0.015, shopMid + 0.015], [1.25, 1.58], [0.08, 0.1]);
-  onWall("front", p.woodDark, [shopL + 0.12, shopR - 0.12], [0.16, 0.95], [0.07, 0.09]);
-  onWall("front", p.wood, [shopL + 0.16, shopR - 0.16], [0.2, 0.91], [0.08, 0.1]);
-  onWall("front", p.brass, [shopL + 0.07, shopL + 0.12], [0.82, 0.96], [0.08, 0.14]);
-  // 门上挂着营业牌，两根细绳吊在门上的钉子上
-  const [signX, signZ] = wallPoint("front", shopMid, 0.1);
-  kit.rod(walls.front, p.kraft, [signX - 0.12, 1.22, signZ], [signX, 1.32, signZ], 0.004);
-  kit.rod(walls.front, p.kraft, [signX + 0.12, 1.22, signZ], [signX, 1.32, signZ], 0.004);
-  onWall("front", p.cream, [shopMid - 0.15, shopMid + 0.15], [1.06, 1.22], [0.09, 0.11]);
-  onWall("front", p.azuki, [shopMid - 0.1, shopMid + 0.1], [1.12, 1.16], [0.11, 0.114], noShadow);
+  // 外门框与上下推拉滑轨（鴨居・敷居）
+  onWall(
+    "right",
+    p.woodDark,
+    [shopL - 0.07, shopR + 0.07],
+    [DOOR_HEIGHT, DOOR_HEIGHT + 0.08],
+    [0, 0.11],
+  );
+  onWall("right", p.woodDark, [shopL - 0.07, shopR + 0.07], [0, 0.045], [0, 0.11]);
+  onWall("right", p.woodDark, [shopL - 0.07, shopL], [0, DOOR_HEIGHT], [0, 0.1]);
+  onWall("right", p.woodDark, [shopR, shopR + 0.07], [0, DOOR_HEIGHT], [0, 0.1]);
+  // 两扇一前一后错开厚度的推拉门扇：北扇在内轨，南扇在外轨
+  const addSlidingLeaf = ([u0, u1]: Range, dBase: number, handleNearStart: boolean) => {
+    const d0 = dBase;
+    const d1 = dBase + 0.038;
+    const paneW = u1 - u0;
+    onWall("right", p.woodDark, [u0, u0 + 0.05], [0.045, DOOR_HEIGHT], [d0, d1]);
+    onWall("right", p.woodDark, [u1 - 0.05, u1], [0.045, DOOR_HEIGHT], [d0, d1]);
+    onWall("right", p.woodDark, [u0, u1], [0.045, 0.11], [d0, d1]);
+    onWall("right", p.woodDark, [u0, u1], [0.74, 0.81], [d0, d1]);
+    onWall("right", p.woodDark, [u0, u1], [DOOR_HEIGHT - 0.06, DOOR_HEIGHT], [d0, d1]);
+    onWall("right", woodSlats, [u0 + 0.05, u1 - 0.05], [0.11, 0.74], [d0 + 0.008, d1 - 0.004]);
+    onWall(
+      "right",
+      frostedGlass,
+      [u0 + 0.05, u1 - 0.05],
+      [0.81, DOOR_HEIGHT - 0.06],
+      [d0 + 0.01, d0 + 0.022],
+      noShadow,
+    );
+    for (let i = 1; i <= 2; i++) {
+      const mu = u0 + 0.05 + ((paneW - 0.1) * i) / 3;
+      onWall(
+        "right",
+        p.woodDark,
+        [mu - 0.012, mu + 0.012],
+        [0.81, DOOR_HEIGHT - 0.06],
+        [d0 + 0.018, d1 + 0.005],
+      );
+    }
+    for (const y of [1.1, 1.4]) {
+      onWall(
+        "right",
+        p.woodDark,
+        [u0 + 0.05, u1 - 0.05],
+        [y - 0.012, y + 0.012],
+        [d0 + 0.018, d1 + 0.005],
+      );
+    }
+    const hu = handleNearStart ? u0 + 0.075 : u1 - 0.075;
+    onWall("right", p.brass, [hu - 0.018, hu + 0.018], [0.84, 0.98], [d1 - 0.004, d1 + 0.014]);
+  };
+  addSlidingLeaf([shopL, shopMid + 0.03], 0.018, true);
+  addSlidingLeaf([shopMid - 0.03, shopR], 0.06, false);
+  // 南扇玻璃下方挂一块小木牌营业牌
+  const signU = (shopMid + shopR) / 2;
+  onWall("right", p.cream, [signU - 0.12, signU + 0.12], [0.98, 1.11], [0.105, 0.122]);
+  onWall(
+    "right",
+    p.azuki,
+    [signU - 0.075, signU + 0.075],
+    [1.025, 1.065],
+    [0.122, 0.126],
+    noShadow,
+  );
+  // 门楣挑出细木横臂，悬着一年四季都挂着的门口玻璃风铃
+  onWall("right", p.woodDark, [shopMid - 0.025, shopMid + 0.025], [1.72, 1.76], [0.04, 0.28]);
+  addWindChime(kit, walls.right, LIT_ROOM.maxX - 0.25, 1.72, shopMid);
 
-  // 挂衣钩：一条木板上三只黄铜钩，挂着一条围巾和一只布包
-  onWall("front", p.woodDark, [0.15, 0.95], [1.4, 1.46], [0, 0.04]);
-  for (const u of [0.3, 0.55, 0.8]) {
-    const [hx, hz] = wallPoint("front", u, 0.04);
-    kit.rod(walls.front, p.brass, [hx, 1.42, hz], [hx, 1.38, hz - 0.08], 0.01);
+  // 门北侧挂衣钩和伞架
+  onWall("right", p.woodDark, [-0.55, 0.14], [1.38, 1.44], [0, 0.04]);
+  for (const u of [-0.42, -0.2, 0.02]) {
+    const [hx, hz] = wallPoint("right", u, 0.04);
+    kit.rod(walls.right, p.brass, [hx, 1.4, hz], [hx - 0.08, 1.36, hz], 0.01);
   }
-  onWall("front", p.azuki, [0.48, 0.62], [0.95, 1.38], [0.06, 0.12]);
-  onWall("front", p.kraft, [0.72, 0.9], [1.2, 1.38], [0.06, 0.16]);
-  // 伞架和两把伞
+  onWall("right", p.azuki, [-0.27, -0.13], [0.95, 1.36], [0.06, 0.12]);
+  onWall("right", p.kraft, [-0.06, 0.1], [1.18, 1.36], [0.06, 0.15]);
   kit.mesh(
     root,
     kit.lathe([
@@ -904,59 +926,65 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
     { at: [UMBRELLA_STAND.x, 0, UMBRELLA_STAND.z] },
   );
   for (const [dx, dz, mat] of [
-    [-0.04, 0.02, p.matcha],
-    [0.04, -0.02, p.azuki],
+    [-0.03, -0.03, p.matcha],
+    [0.03, 0.03, p.azuki],
   ] as const) {
     const ux = UMBRELLA_STAND.x + dx;
     const uz = UMBRELLA_STAND.z + dz;
     kit.rod(root, mat, [ux, 0.3, uz], [ux, 0.66, uz], 0.025);
-    kit.mesh(root, kit.torus(0.04, 0.012, Math.PI), p.woodDark, { at: [ux + 0.04, 0.68, uz] });
+    kit.mesh(root, kit.torus(0.04, 0.012, Math.PI), p.woodDark, { at: [ux - 0.04, 0.68, uz] });
   }
+  // 店门南侧暖和角落：葉丸的小窝和水碗；绿植移到前窗旁留出空间
+  addFoxBed(kit, root, FOX_BED.x, FOX_BED.z);
+  addFloorPlant(kit, root, PLANTS[1].x, PLANTS[1].z, PLANTS[1].scale, 7);
 
-  // 门右边：放豆袋的陈列箱，上方一条墙搁板
-  const crate = DISPLAY_CRATE;
-  box(root, p.wood, [crate.minX, crate.maxX], [0, crate.top - 0.03], [crate.minZ, crate.maxZ]);
-  box(
-    root,
+  // ===== 前墙（素雅町家实墙）：两张双人木桌 + 墙面挂画、简朴书搁板与两盏暖壁灯 =====
+  const [ft0, ft1] = FRONT_TABLES;
+  for (const [idx, table] of FRONT_TABLES.entries()) {
+    addSquareTable(kit, root, table.x, table.z, table.width, table.depth, table.top);
+    addChair(kit, root, table.chairs[0], table.z, Math.PI / 2, idx === 0 ? p.linen : p.sage);
+    addChair(kit, root, table.chairs[1], table.z, -Math.PI / 2, idx === 0 ? p.azuki : p.linen);
+  }
+  // 左侧桌上方：素雅山水挂画（靠桌灯照明，不再叠壁灯）
+  onWall(
+    "front",
     p.woodDark,
-    [crate.minX + 0.03, crate.maxX - 0.03],
-    [0.06, crate.top - 0.06],
-    [crate.minZ - 0.005, crate.minZ],
+    [ft0.x - paintW / 2 - 0.03, ft0.x + paintW / 2 + 0.03],
+    [1.14 - 0.03, 1.14 + paintH + 0.03],
+    [0, 0.03],
   );
-  kit.mesh(
-    root,
-    kit.roundedBox(crate.maxX - crate.minX + 0.03, 0.03, crate.maxZ - crate.minZ + 0.02, 0.008),
-    p.honey,
-    { at: [(crate.minX + crate.maxX) / 2, crate.top - 0.015, (crate.minZ + crate.maxZ) / 2] },
+  onWall(
+    "front",
+    painting,
+    [ft0.x - paintW / 2, ft0.x + paintW / 2],
+    [1.14, 1.14 + paintH],
+    [0.02, 0.045],
+    { cast: false },
   );
-  addBeanBag(kit, root, crate.minX + 0.12, crate.top, 2.82, "-z", p.cream);
-  addBeanBag(kit, root, crate.minX + 0.31, crate.top, 2.82, "-z", p.matcha);
-  addPot(kit, root, crate.maxX - 0.1, crate.top, 2.8, 0.07, 0.12, p.sage);
-  onWall("front", p.woodDark, [2.6, 3.35], [1.3, 1.34], [0, 0.24]);
-  addBowlStack(kit, walls.front, 2.75, 1.34, LIT_ROOM.maxZ - 0.12);
-  addSmallPlant(kit, walls.front, 3.0, 1.34, LIT_ROOM.maxZ - 0.12, p.terracotta, 27);
-  addTetsubin(kit, walls.front, 3.22, 1.34, LIT_ROOM.maxZ - 0.12);
-  addFloorPlant(kit, root, PLANTS[2].x, PLANTS[2].z, PLANTS[2].scale, 7);
-
-  // 窗边吧台：障子窗下一条木台面和两张高凳
-  const wc = WINDOW_COUNTER;
-  box(root, p.wood, [wc.minX, wc.maxX], [0, wc.top - 0.05], [wc.minZ + 0.08, wc.maxZ]);
-  box(root, p.woodDark, [wc.minX, wc.maxX], [0, 0.05], [wc.minZ + 0.1, wc.maxZ]);
-  kit.mesh(root, kit.roundedBox(wc.maxX - wc.minX, 0.04, wc.maxZ - wc.minZ, 0.012), p.honey, {
-    at: [(wc.minX + wc.maxX) / 2, wc.top - 0.02, (wc.minZ + wc.maxZ) / 2],
+  // 右侧桌上方：一层町家木搁板（旧书、小盆栽、叠碗）
+  onWall("front", p.woodDark, [-0.15, 1.05], [1.34, 1.38], [0, 0.22]);
+  const frontShelfZ = LIT_ROOM.maxZ - 0.11;
+  addBookRow(kit, walls.front, "x", -0.05, frontShelfZ, 1.38, 6, 91);
+  addSmallPlant(kit, walls.front, 0.56, 1.38, frontShelfZ, p.terracotta, 33);
+  addBowlStack(kit, walls.front, 0.86, 1.38, frontShelfZ);
+  // 左侧双人桌：小台灯、摊开的小书（空桌不放咖啡）
+  addDeskLamp(kit, root, ft0.x - 0.18, ft0.top, ft0.z + 0.08, 0.58);
+  kit.mesh(root, kit.roundedBox(0.18, 0.02, 0.13, 0.004), p.kraft, {
+    at: [ft0.x + 0.08, ft0.top + 0.01, ft0.z - 0.04],
+    rotation: [0, 0.18, 0],
   });
-  for (const x of WINDOW_STOOL_X) {
-    addHighStool(kit, root, x, WINDOW_STOOL_Z, 0.34);
-  }
-  addCandle(kit, root, -2.5, wc.top, wc.minZ + 0.18);
-  addKokedama(kit, root, -3.35, wc.top, wc.minZ + 0.18);
-  addMug(kit, root, -1.75, wc.top, wc.minZ + 0.16, p.porcelain, true);
+  kit.mesh(root, kit.roundedBox(0.16, 0.016, 0.115, 0.003), p.cream, {
+    at: [ft0.x + 0.08, ft0.top + 0.022, ft0.z - 0.04],
+    rotation: [0, 0.18, 0],
+  });
+  // 右侧双人桌：烛台、苔玉、一轮插
+  addCandle(kit, root, ft1.x - 0.16, ft1.top, ft1.z + 0.06);
+  addKokedama(kit, root, ft1.x + 0.18, ft1.top, ft1.z + 0.02);
+  addBudVase(kit, root, ft1.x + 0.02, ft1.top, ft1.z - 0.08, p.porcelain, p.azuki);
 
   const steamAnchors = [
-    new Vector3(-1.19, top + 0.12, leftZ + 0.2),
-    new Vector3(STOOL_X[1], top + 0.13, BAR_MAIN.maxZ - 0.14),
-    new Vector3(BENCH_TABLE.x + 0.08, BENCH_TABLE.top + 0.13, t0 + 0.08),
-    new Vector3(CENTER_TABLE.x - 0.14, CENTER_TABLE.top + 0.13, CENTER_TABLE.z + 0.04),
+    new Vector3(-0.92, top + 0.14, leftZ + 0.18),
+    new Vector3(-0.08, top + 0.18, leftZ + 0.04),
   ];
 
   return {
@@ -971,6 +999,12 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
         walls[side].visible = !near.includes(side);
         wallTrims[side].visible = near.includes(side);
       }
+      const hideStairs = near.includes("right") || near.includes("back");
+      stairGroup.visible = !hideStairs;
+      stairTrim.visible = hideStairs;
+    },
+    setOverheadVisible(visible: boolean) {
+      overheadShelf.visible = visible;
     },
     dispose() {
       kit.dispose();

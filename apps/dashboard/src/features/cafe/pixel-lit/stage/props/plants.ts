@@ -3,7 +3,7 @@ import { type PropKit, seeded } from "./prop-shapes";
 import { addPot } from "./vessels";
 
 /**
- * 植物：大盆绿植、小盆栽、垂下来的藤蔓、苔玉、倒挂干花。叶子是一片片有厚度感的薄片，
+ * 植物：大盆绿植、小盆栽、垂下来的藤蔓、苔玉。叶子是一片片有厚度感的薄片，
  * 按固定伪随机散开，任何角度看都是立体的一丛，不是贴图立牌。
  */
 
@@ -158,37 +158,5 @@ export function addKokedama(kit: PropKit, parent: Object3D, x: number, y: number
   kit.blob(parent, kit.palette.moss, [x, y + 0.08, z], [0.075, 0.068, 0.075]);
   for (let i = 0; i < 5; i++) {
     placeLeaf(kit, parent, kit.palette.leafLight, [x, y + 0.14, z], 0.08, 0.035, i * 1.26, 0.9);
-  }
-}
-
-/**
- * 倒挂的干花：一根麻绳挂在墙钉上，一束花茎朝下散开，茎端是一簇簇小花。
- * at 是墙钉的位置，outward 是离开墙面的方向。
- */
-export function addDriedFlowers(
-  kit: PropKit,
-  parent: Object3D,
-  at: readonly [number, number, number],
-  outward: readonly [number, number],
-  bloom: Material,
-  seed: number,
-) {
-  const [x, y, z] = at;
-  const [ox, oz] = outward;
-  const tieX = x + ox * 0.05;
-  const tieZ = z + oz * 0.05;
-  kit.rod(parent, kit.palette.kraft, [x, y, z], [tieX, y - 0.06, tieZ], 0.006);
-  kit.blob(parent, kit.palette.kraft, [tieX, y - 0.07, tieZ], [0.022, 0.03, 0.022]);
-  for (let i = 0; i < 7; i++) {
-    const angle = (i / 7) * Math.PI * 2 + seed;
-    const fan = 0.03 + seeded(seed + i) * 0.04;
-    const length = 0.28 + seeded(seed * 5 + i) * 0.12;
-    const end: [number, number, number] = [
-      tieX + Math.cos(angle) * fan + ox * 0.03,
-      y - 0.07 - length,
-      tieZ + Math.sin(angle) * fan + oz * 0.03,
-    ];
-    kit.rod(parent, kit.palette.sage, [tieX, y - 0.07, tieZ], end, 0.005);
-    kit.blob(parent, i % 3 === 0 ? kit.palette.cream : bloom, end, [0.03, 0.026, 0.03]);
   }
 }
