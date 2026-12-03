@@ -43,7 +43,7 @@ const outfitColorLabels: Record<OutfitName, Record<string, string>> = {
     sweater: "毛衣",
     rib: "罗纹",
     collar: "领口和领片",
-    knot: "领结",
+    knot: "胸前丝带",
     skirt: "裙子",
     skirtBand: "裙子白边",
     gold: "领片金边",
@@ -272,10 +272,16 @@ const bodyPartGroups: { title: string; parts: PartInfo[] }[] = [
 ];
 const outfitParts: Record<OutfitName, PartInfo[]> = {
   uniform: [
-    { key: "skirt", label: "裙子（含白边）", fields: allFields, size: "缩放" },
+    { key: "skirt", label: "百褶裙（含白边）", fields: allFields, size: "缩放" },
     { key: "sweater", label: "毛衣（含罗纹）", fields: allFields, size: "缩放" },
     { key: "collar", label: "领口", fields: allFields, size: "半径" },
-    { key: "knot", label: "领结", fields: allFields, size: "长宽高" },
+    {
+      key: "chest",
+      label: "胸前丝带",
+      fields: allFields,
+      size: "缩放",
+      note: "紧贴 V 领尖端垂下的两条细丝带（上身空间）。",
+    },
     { key: "collarFlap", label: "背后领片", fields: allFields, size: "长宽高" },
     { key: "collarTrim", label: "领片金边", fields: allFields, size: "长宽高" },
     { key: "shoe", label: "鞋", fields: allFields, size: "长宽高", note: "相对胯，左右镜像。" },

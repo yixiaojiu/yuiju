@@ -355,7 +355,7 @@ export type OutfitKit = {
 export type OutfitBuild = { showLegs: boolean };
 
 /** 脸部「麻薯」形截面（单位高度 y → 单位水平半径），同时用于搭建脸网格与把五官锚点、3D 刘海紧贴在脸表面。 */
-const FACE_PROFILE: readonly (readonly [number, number])[] = [
+export const FACE_PROFILE: readonly (readonly [number, number])[] = [
   [-1, 0.02],
   [-0.97, 0.38],
   [-0.9, 0.66],
@@ -370,7 +370,7 @@ const FACE_PROFILE: readonly (readonly [number, number])[] = [
 ];
 
 /** 按单位高度 yNorm（-1~1）插值脸部截面半径。 */
-function faceProfileRadius(yNorm: number) {
+export function faceProfileRadius(yNorm: number) {
   const clamped = Math.min(Math.max(yNorm, -1), 1);
   for (let i = 1; i < FACE_PROFILE.length; i++) {
     const [y0, r0] = FACE_PROFILE[i - 1];

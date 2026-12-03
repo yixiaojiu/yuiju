@@ -27,6 +27,13 @@ import {
   foxActionLabels,
 } from "../character/fox-character";
 import { createModelView, type ModelView, type ModelViewMode } from "../character/model-view";
+import { createNpcCharacter } from "../character/npc/npc-character";
+import {
+  type NpcPresetId,
+  npcCategories,
+  npcPresetMap,
+  npcPresets,
+} from "../character/npc/npc-presets";
 import { type PixelActionName, pixelActions } from "../character/pixel-actions";
 import {
   aimPixelCamera,
@@ -46,7 +53,7 @@ const width = 64,
   height = 64;
 const actionNames = Object.keys(pixelActions) as PixelActionName[];
 const foxActionNames = Object.keys(foxActionLabels) as FoxActionName[];
-type PreviewTarget = "yuuno" | "yamaru";
+type PreviewTarget = "yuuno" | "yamaru" | "npc";
 /** 常用朝向快捷按钮，配合下方 0°~360° 连续滑条随时检查任意角度。 */
 const views = [
   { label: "正面", angle: 0 },
@@ -203,6 +210,7 @@ export function PixelCharacterPreview() {
   const [expression, setExpression] = useState<ExpressionName>("normal");
   const [outfit, setOutfit] = useState<OutfitName>("uniform");
   const [foxAction, setFoxAction] = useState<FoxActionName>("sit");
+  const [npcPreset, setNpcPreset] = useState<NpcPresetId>("manager_bob");
   const angleRef = useRef(0);
   const outfitRef = useRef<OutfitName>("uniform");
   const loopingRef = useRef<PixelActionName>("idle");
@@ -215,6 +223,26 @@ export function PixelCharacterPreview() {
     outfitRef.current = outfit;
     foxActionRef.current = foxAction;
   }, [angle, looping, expression, outfit, foxAction]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paramTarget = params.get("target");
+    if (paramTarget === "yuuno" || paramTarget === "yamaru" || paramTarget === "npc") {
+      setTarget(paramTarget);
+    }
+    const paramPreset = params.get("preset");
+    if (paramPreset && paramPreset in npcPresetMap) {
+      setNpcPreset(paramPreset as NpcPresetId);
+    }
+    const paramAngle = params.get("angle");
+    if (paramAngle !== null && !Number.isNaN(Number(paramAngle))) {
+      setAngle(((Number(paramAngle) % 360) + 360) % 360);
+    }
+    const paramElevation = params.get("elevation");
+    if (paramElevation !== null && !Number.isNaN(Number(paramElevation))) {
+      setElevation(Math.min(30, Math.max(0, Number(paramElevation))));
+    }
+  }, []);
 
   useEffect(() => {
     const saved = localStorage.getItem(DRAFT_KEY);
@@ -303,7 +331,7 @@ export function PixelCharacterPreview() {
     aimPixelCamera(camera, width, height, focus, (elevation * Math.PI) / 180);
     ink.aimShadow(elevation > 0);
   }, [elevation]);
-  // 切换角色或修改悠乃造型时重建当前预览模型，保留已选动作和角度。
+  // 切换角色、NPC 候选或修改悠乃造型时重建当前预览模型，保留已选动作和角度。
   useEffect(() => {
     const { scene, camera } = stage.current!;
     if (target === "yamaru") {
@@ -316,6 +344,18 @@ export function PixelCharacterPreview() {
         scene.remove(model.root);
         model.dispose();
         fox.current = null;
+        activeModel.current = null;
+      };
+    }
+    if (target === "npc") {
+      const model = createNpcCharacter(npcPreset);
+      scene.add(model.root);
+      character.current = null;
+      fox.current = null;
+      activeModel.current = model;
+      return () => {
+        scene.remove(model.root);
+        model.dispose();
         activeModel.current = null;
       };
     }
@@ -332,20 +372,28 @@ export function PixelCharacterPreview() {
       character.current = null;
       activeModel.current = null;
     };
-  }, [target, design]);
+  }, [target, design, npcPreset]);
+
+  const activeNpc = npcPresetMap[npcPreset];
+  const activeNpcCategory = npcCategories.find((item) => item.id === activeNpc.category)!;
 
   return (
     <main className="min-h-dvh bg-[#f6f2e9] px-4 py-6 text-[#403731] sm:px-8 md:py-10">
       <div className="mx-auto max-w-[1120px]">
         <header className="mb-5 flex items-end justify-between gap-3 border-b border-[#cfc6b8] pb-4">
           <h1 className="font-serif text-[28px] font-semibold tracking-[.04em] sm:text-[34px]">
-            {target === "yuuno" ? "像素店员 · 悠乃" : "小狐狸 · 叶丸"}
+            {target === "yuuno"
+              ? "像素店员 · 悠乃"
+              : target === "yamaru"
+                ? "小狐狸 · 叶丸"
+                : `薄暮咖啡 NPC · ${activeNpc.name}`}
           </h1>
           <div className="flex items-center gap-1 rounded-lg border border-[#cfc6b8] bg-[#faf7f0] p-1 text-sm">
             {(
               [
                 ["yuuno", "悠乃"],
                 ["yamaru", "叶丸"],
+                ["npc", `NPC (${npcPresets.length})`],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -582,7 +630,7 @@ export function PixelCharacterPreview() {
                   ))}
                 </div>
               </div>
-            ) : (
+            ) : target === "yamaru" ? (
               <div className="grid gap-3 border-t border-[#e4dccf] px-4 py-4 text-sm">
                 <div className="flex flex-wrap items-center gap-1">
                   <span className="w-20 text-xs text-[#786c60]">姿态动作</span>
@@ -602,6 +650,31 @@ export function PixelCharacterPreview() {
                   ))}
                 </div>
               </div>
+            ) : (
+              <div className="grid gap-2.5 border-t border-[#e4dccf] px-4 py-4 text-sm">
+                {npcCategories.map((category) => (
+                  <div key={category.id} className="flex flex-wrap items-center gap-1.5">
+                    <span className="w-24 text-xs font-medium text-[#786c60]">
+                      {category.label}
+                    </span>
+                    {npcPresets
+                      .filter((item) => item.category === category.id)
+                      .map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          aria-pressed={npcPreset === item.id}
+                          className={`cursor-pointer rounded-md px-2.5 py-1.5 transition ${
+                            npcPreset === item.id ? selectedButton : quietButton
+                          }`}
+                          onClick={() => setNpcPreset(item.id)}
+                        >
+                          {item.shortLabel}
+                        </button>
+                      ))}
+                  </div>
+                ))}
+              </div>
             )}
           </section>
           {target === "yuuno" ? (
@@ -618,7 +691,7 @@ export function PixelCharacterPreview() {
                 setDesign(defaultCharacterDesign);
               }}
             />
-          ) : (
+          ) : target === "yamaru" ? (
             <aside className="flex flex-col gap-3 rounded-2xl border border-[#ccc6b8] bg-[#faf7f0] p-4 text-sm text-[#5e5145]">
               <h2 className="font-serif text-base font-semibold text-[#403731]">叶丸设定</h2>
               <p className="text-xs leading-relaxed text-[#6b5e51]">
@@ -635,6 +708,53 @@ export function PixelCharacterPreview() {
                 <dt className="text-[#8a7c6d]">咖啡馆位置</dt>
                 <dd>右下角店门旁抹茶小窝（默认蜷缩打盹）</dd>
               </dl>
+            </aside>
+          ) : (
+            <aside className="flex flex-col gap-3 rounded-2xl border border-[#ccc6b8] bg-[#faf7f0] p-4 text-sm text-[#5e5145]">
+              <div>
+                <div className="text-xs text-[#8a7c6d]">{activeNpcCategory.label}</div>
+                <h2 className="mt-0.5 font-serif text-base font-semibold text-[#403731]">
+                  {activeNpc.name}
+                </h2>
+              </div>
+              <p className="text-xs leading-relaxed text-[#6b5e51]">{activeNpc.tagline}</p>
+              <p className="text-xs leading-relaxed text-[#7c7063]">{activeNpcCategory.summary}</p>
+              <dl className="grid grid-cols-[72px_1fr] gap-y-2 border-t border-[#e4dccf] pt-3 text-xs">
+                <dt className="text-[#8a7c6d]">编号</dt>
+                <dd className="font-mono text-[#403731]">{activeNpc.id}</dd>
+                <dt className="text-[#8a7c6d]">身高倍率</dt>
+                <dd>{activeNpc.scale.toFixed(2)}×</dd>
+                <dt className="text-[#8a7c6d]">五官风格</dt>
+                <dd>降噪小五官（{activeNpc.eyes} / 自动眨眼）</dd>
+                <dt className="text-[#8a7c6d]">站姿手位</dt>
+                <dd>{activeNpc.handPose === "front" ? "身前轻拢" : "自然垂于体侧"}</dd>
+              </dl>
+              <div className="border-t border-[#e4dccf] pt-3">
+                <div className="mb-2 text-xs text-[#8a7c6d]">低饱和复古色板</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      ["发色", activeNpc.colors.hair],
+                      ["上衣", activeNpc.colors.top],
+                      ["内搭", activeNpc.colors.inner],
+                      ["下装", activeNpc.colors.bottom],
+                      ["点缀", activeNpc.colors.accent],
+                      ["头饰", activeNpc.colors.headgear],
+                    ] as const
+                  ).map(([label, hex]) => (
+                    <span
+                      key={label}
+                      className="inline-flex items-center gap-1 rounded border border-[#ded6c8] bg-[#f4efe6] px-1.5 py-0.5 text-[11px]"
+                    >
+                      <span
+                        className="inline-block size-2.5 rounded-full border border-black/15"
+                        style={{ backgroundColor: hex }}
+                      />
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              </div>
             </aside>
           )}
         </div>

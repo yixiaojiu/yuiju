@@ -61,7 +61,7 @@ export type BodyPartName =
 export type OutfitName = "uniform" | "lolita";
 export const outfitLabels: Record<OutfitName, string> = { uniform: "制服", lolita: "洛丽塔" };
 
-/** 制服：黄毛衣、水手领、蓝色长裙、乐福鞋。 */
+/** 制服：奶油黄毛衣、V 形水手领、天蓝蝴蝶结、浅蓝百褶裙、乐福鞋。 */
 export type UniformDesign = {
   /** 站着时画面右边那只手的位置（上半身空间，脚底为原点，+Z 朝前），另一只手镜像。裙子形状不同，手位各自一份。 */
   restHand: Vec3;
@@ -70,7 +70,7 @@ export type UniformDesign = {
     string
   >;
   parts: Record<
-    "skirt" | "sweater" | "collar" | "knot" | "collarFlap" | "collarTrim" | "shoe",
+    "skirt" | "sweater" | "collar" | "chest" | "collarFlap" | "collarTrim" | "shoe",
     Part
   >;
 };
@@ -203,18 +203,18 @@ export const defaultCharacterDesign: CharacterDesign = {
     tail: { position: [0.27, 0.2, -0.07], size: [1, 1, 1.23], rotation: [0, 0, -3] },
     ribbonBow: { position: [0, -0.03, 0], size: [1, 1, 1.29], rotation: still },
     ribbonStrip: { position: [0.03, 0.045, -0.005], size: [1, 1.27, 1], rotation: [-4, 0, -19] },
-    // 纯 3D 圆形小手，360° 任意角度都是圆润的 3×3 像素轮廓；位置由动作决定。
-    hand: { position: still, size: [0.066, 0.06, 0.058], rotation: still },
+    // 纯 3D 圆形小手，360° 任意角度都是圆润轮廓；位置由动作决定。
+    hand: { position: still, size: [0.074, 0.068, 0.064], rotation: still },
     hip: { position: [0.08, 0.23, 0], size: unit, rotation: still },
     leg: { position: [0, -0.11, 0], size: [0.05, 0.11, 0.05], rotation: still },
   },
   outfits: {
     uniform: {
-      // 双手在毛衣下摆处轻轻并拢，中间留出约 1 像素衣服缝隙。
-      restHand: [0.086, 0.38, 0.22],
+      // 双手在毛衣罗纹下摆前轻轻并拢，中间留出约 1 像素衣服缝隙。
+      restHand: [0.092, 0.37, 0.215],
       colors: {
-        sweater: "#ffe2a3",
-        rib: "#f2c983",
+        sweater: "#ffebb8",
+        rib: "#f3d596",
         collar: "#fffaf3",
         knot: "#8cc8ea",
         skirt: "#9fd1ee",
@@ -225,16 +225,17 @@ export const defaultCharacterDesign: CharacterDesign = {
       parts: {
         skirt: { position: still, size: unit, rotation: still },
         sweater: { position: still, size: unit, rotation: still },
-        collar: { position: [0, 0.66, -0.005], size: [0.15, 0.04, 0.125], rotation: still },
-        knot: { position: [0, 0.62, 0.17], size: [0.08, 0.05, 0.03], rotation: still },
-        collarFlap: { position: [0, 0.623, -0.157], size: [0.24, 0.115, 0.02], rotation: still },
-        collarTrim: { position: [0, 0.6, -0.153], size: [0.24, 0.15, 0.012], rotation: still },
+        collar: { position: [0, 0.675, -0.005], size: [0.145, 0.036, 0.125], rotation: still },
+        // 胸前两条向下的细丝带（上身空间），紧贴 V 形水手领尖端。
+        chest: { position: [0, 0.585, 0.156], size: unit, rotation: still },
+        collarFlap: { position: [0, 0.623, -0.148], size: [0.22, 0.115, 0.02], rotation: still },
+        collarTrim: { position: [0, 0.6, -0.144], size: [0.22, 0.148, 0.012], rotation: still },
         shoe: { position: [0, -0.2075, 0.03], size: [0.11, 0.045, 0.12], rotation: still },
       },
     },
     lolita: {
       // 双手并在裙盘正面，中间留出约 1 像素深棕缝隙；紧贴裙面，不会被描出深色轮廓。
-      restHand: [0.086, 0.3, 0.235],
+      restHand: [0.092, 0.3, 0.245],
       colors: {
         // 可可棕比头发深一档，和脸、头发的明暗拉得开；水蓝的蝴蝶结和丝带和马尾丝带、发夹同色，
         // 和肤色的手是冷暖对比，分得开。
