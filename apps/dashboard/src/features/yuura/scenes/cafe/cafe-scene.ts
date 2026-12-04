@@ -230,6 +230,8 @@ export type LitCafeHandles = {
   sunWindows: { z: Range; y: Range }[];
   pendantPositions: Vector3[];
   steamAnchors: Vector3[];
+  /** 会发声的物件在世界里的位置，声音从这里发出。 */
+  soundSources: Record<"clock" | "espresso" | "recordPlayer" | "cashRegister" | "door", Vector3>;
   /** 客区可供玩家走近按 F 键触发的交互点（吧台内由 AI 店员触发）。 */
   guestInteractables: readonly LitGuestInteractable[];
   readonly isDoorOpen: boolean;
@@ -249,7 +251,12 @@ export type LitCafeHandles = {
  * 京都町家风袖珍老喫茶店（薄暮咖啡馆一楼）：
  * 建筑、家具、私宅窄楼梯、门口风铃与器皿全部由 3D 几何体搭成，投射并接收阴影。
  */
-export function buildLitCafe(textures: LitTextures, materials: LitMaterials): LitCafeHandles {
+export function buildLitCafe(
+  textures: LitTextures,
+  materials: LitMaterials,
+  /** 挂钟钟摆每次摆过正中时调用（约每秒一次），用来发出滴答声。 */
+  onPendulumPass: () => void,
+): LitCafeHandles {
   const root = new Group();
   const kit = createPropKit(materials);
   const { box } = kit;
@@ -1115,6 +1122,7 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
   let gateAngle = 0;
   let gateVel = 0;
   let gatePushDir = 0;
+  let pendulumSwing = 0;
 
   return {
     root,
@@ -1122,6 +1130,13 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
     sunWindows: LEFT_WINDOWS.map((z) => ({ z, y: WINDOW_Y })),
     pendantPositions,
     steamAnchors,
+    soundSources: {
+      clock: new Vector3(-2.35, 1.3, LIT_ROOM.minZ),
+      espresso: new Vector3(-0.78, top + 0.2, leftZ),
+      recordPlayer: new Vector3(1.48, top + 0.1, rightZ),
+      cashRegister: new Vector3(1.62, top + 0.1, -0.88),
+      door: new Vector3(LIT_ROOM.maxX, 1.4, shopMid),
+    },
     guestInteractables,
     get isDoorOpen() {
       return doorOpen;
@@ -1151,7 +1166,12 @@ export function buildLitCafe(textures: LitTextures, materials: LitMaterials): Li
     /** 每帧驱动全部环境微动画、腰门弹簧与交互物件过渡。 */
     update(time: number, dt: number, actorX: number, actorZ: number) {
       // 1. 复古挂钟钟摆规律左右轻摆
-      wallClock.pendulum.rotation.z = Math.sin(time * 3.1) * 0.18;
+      const swing = Math.sin(time * 3.1);
+      wallClock.pendulum.rotation.z = swing * 0.18;
+      if (swing * pendulumSwing < 0) {
+        onPendulumPass();
+      }
+      pendulumSwing = swing;
 
       // 2. 二楼楼梯三幅布暖帘错相微风轻摆
       for (const [i, panel] of stairs.norenPanels.entries()) {

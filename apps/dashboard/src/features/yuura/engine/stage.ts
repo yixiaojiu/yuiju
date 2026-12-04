@@ -41,6 +41,7 @@ import {
   type LitGuestInteractable,
   type LitWallSide,
 } from "../scenes/cafe/cafe-scene";
+import { type CafeAudio, createCafeAudio } from "./cafe-audio";
 import {
   CARD_PIXELS,
   createLitCharacterCard,
@@ -222,6 +223,7 @@ export class YuuraStage {
   private readonly materials = createLitMaterials();
   private readonly cafe: ReturnType<typeof buildLitCafe>;
   private readonly lighting: ReturnType<typeof createLitLighting>;
+  private readonly audio: CafeAudio;
 
   private readonly composer: EffectComposer;
   private readonly renderPass: RenderPass;
@@ -241,6 +243,8 @@ export class YuuraStage {
   private readonly self = { x: 0.6, z: -1.52, facing: 0 };
   /** 相机环绕和对准的中心，每帧重新算（可操控时跟角色，观景模式绕场景中心）。 */
   private readonly viewCenter = new Vector3();
+  /** 听声位置：角色耳朵高度，远近按角色与声源的距离算。 */
+  private readonly earPosition = new Vector3();
   /** 相机当前绕竖直轴转过的角度（弧度，自由无级 360°，支持 90° 步进与 ±12° 磁吸）。 */
   private viewYaw = 0;
   /** 90° 步进、磁吸或一键回正时的目标角度（弧度）；为 null 时不自动补间。 */
@@ -265,6 +269,8 @@ export class YuuraStage {
   private reportedPrompt: LitInteractPrompt | null = null;
   /** 冲煮咖啡动作倒计时（秒），结束时自动回到待机和普通表情。 */
   private brewTimer = 0;
+  /** 走路时累计的步数（小数），每跨过一个整数落一步、响一声脚步。 */
+  private stepCount = 0;
   private stationaryLoop: PixelActionName = "idle";
   private tuning: LitTuning = LIT_PRESETS.afternoon;
   private readonly onStationaryLoopChange?: (action: PixelActionName) => void;
@@ -291,9 +297,10 @@ export class YuuraStage {
     canvas.style.display = "block";
     container.appendChild(canvas);
 
-    this.cafe = buildLitCafe(this.textures, this.materials);
+    this.cafe = buildLitCafe(this.textures, this.materials, () => this.audio.clockTick());
     this.lighting = createLitLighting(this.cafe);
     this.scene.add(this.cafe.root, this.lighting.lightGroup);
+    this.audio = createCafeAudio(this.scene, this.cafe.soundSources, this.cafe.isRecordPlaying);
     this.scene.background = this.lighting.background;
 
     this.characterGeo = new PlaneGeometry(1, 1);
@@ -323,6 +330,9 @@ export class YuuraStage {
     window.addEventListener("keydown", this.handleKeyDown);
     window.addEventListener("keyup", this.handleKeyUp);
     window.addEventListener("blur", this.handleBlur);
+    // 浏览器要求先有一次用户操作才能出声：页面上第一次点击或按键时开始播放。
+    window.addEventListener("pointerdown", this.unlockAudio);
+    window.addEventListener("keydown", this.unlockAudio);
     canvas.addEventListener("pointerdown", this.handlePointerDown);
     canvas.addEventListener("pointermove", this.handlePointerMove);
     canvas.addEventListener("pointerup", this.handlePointerUp);
@@ -384,6 +394,7 @@ export class YuuraStage {
       this.updateInteractPrompt();
     }
     this.cafe.triggerEspresso();
+    this.audio.espresso();
     this.lighting.boostSteam();
     this.brewTimer = 2.4;
     this.stationaryLoop = "brew";
@@ -392,9 +403,15 @@ export class YuuraStage {
     this.onStationaryLoopChange?.("brew");
   }
 
+  /** 静音或恢复全部声音（环境声、音效与唱片机音乐）。 */
+  setMuted(muted: boolean) {
+    this.audio.setMuted(muted);
+  }
+
   /** 吧台 AI 动作：切换黑胶唱片机播放/暂停，返回切换后的播放状态。 */
   toggleRecordPlayer(): boolean {
     const playing = this.cafe.toggleRecordPlayer();
+    this.audio.setRecordPlaying(playing);
     if (playing) {
       this.yuuno.card.showEmote("note");
     }
@@ -404,6 +421,7 @@ export class YuuraStage {
   /** 吧台 AI 动作：打开复古收银机钱箱并点头确认。 */
   openCashRegister() {
     this.cafe.triggerCashRegister();
+    this.audio.cashRegister();
     this.yuuno.card.playAction("nod");
   }
 
@@ -421,7 +439,7 @@ export class YuuraStage {
     }
     if (target.kind === "door") {
       this.self.facing = Math.atan2(target.faceTo[0] - this.self.x, target.faceTo[1] - this.self.z);
-      this.cafe.toggleShopDoor();
+      this.audio.door(this.cafe.toggleShopDoor());
       this.updateInteractPrompt();
       return;
     }
@@ -466,6 +484,7 @@ export class YuuraStage {
     this.seat.fromFacing = this.self.facing;
     this.seat.exitStartY = currentLift;
     this.seat.exitFacing = preferredFacing ?? naturalFacing;
+    this.audio.chairCreak(new Vector3(this.self.x, 0.3, this.self.z));
     this.updateInteractPrompt();
   }
 
@@ -522,6 +541,7 @@ export class YuuraStage {
         this.self.x = this.seat.seatX;
         this.self.z = this.seat.seatZ;
         this.self.facing = this.seat.seatFacing;
+        this.audio.chairCreak(new Vector3(this.self.x, 0.3, this.self.z));
         this.stationaryLoop = "sit";
         this.onStationaryLoopChange?.("sit");
         this.updateInteractPrompt();
@@ -691,6 +711,8 @@ export class YuuraStage {
     window.removeEventListener("keydown", this.handleKeyDown);
     window.removeEventListener("keyup", this.handleKeyUp);
     window.removeEventListener("blur", this.handleBlur);
+    window.removeEventListener("pointerdown", this.unlockAudio);
+    window.removeEventListener("keydown", this.unlockAudio);
     const canvas = this.renderer.domElement;
     canvas.removeEventListener("pointerdown", this.handlePointerDown);
     canvas.removeEventListener("pointermove", this.handlePointerMove);
@@ -712,6 +734,7 @@ export class YuuraStage {
     this.gradingPass.dispose();
     this.outputPass.dispose();
     this.composer.dispose();
+    this.audio.dispose();
     this.lighting.dispose();
     this.cafe.dispose();
     this.materials.dispose();
@@ -1159,10 +1182,18 @@ export class YuuraStage {
     this.lighting.update(this.time, dt);
     this.updateInteractPrompt();
     this.aimCamera();
+    this.audio.follow(this.earPosition.set(this.self.x, 1.1, this.self.z), this.camera.quaternion);
+    const loop = seatLoop ?? (walking ? (this.running ? "run" : "walk") : this.stationaryLoop);
+    // 脚步与走路动画的小碎步同频：走路每秒约 2.4 步，跑步约 3.8 步。
+    if (loop === "walk" || loop === "run") {
+      const before = this.stepCount;
+      this.stepCount += (dt * (loop === "run" ? 12 : 7.5)) / Math.PI;
+      if (Math.floor(this.stepCount) > Math.floor(before)) {
+        this.audio.step(new Vector3(this.self.x, 0.05, this.self.z));
+      }
+    }
     this.yuuno.card.setFacing(this.self.facing, this.cameraYaw);
-    this.yuuno.card.setLoop(
-      seatLoop ?? (walking ? (this.running ? "run" : "walk") : this.stationaryLoop),
-    );
+    this.yuuno.card.setLoop(loop);
     this.placeCharacter(this.yuuno, this.self.x, this.self.z, this.getSeatLift());
     this.yuuno.card.render(this.renderer, this.time);
 
@@ -1337,6 +1368,10 @@ export class YuuraStage {
 
   private handleContextMenu = (event: MouseEvent) => {
     event.preventDefault();
+  };
+
+  private unlockAudio = () => {
+    this.audio.unlock();
   };
 
   private handleBlur = () => {

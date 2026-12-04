@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize2, Minimize2, RotateCcw } from "lucide-react";
+import { Maximize2, Minimize2, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { OutfitName } from "../character/character-design";
 import { type LitCameraState, YuuraStage } from "../engine/stage";
@@ -18,6 +18,7 @@ export function YuuraPage() {
   const [camera, setCamera] = useState<LitCameraState>({ yaw: 0, elevation: DEFAULT_ELEVATION });
   const [helpOpen, setHelpOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [muted, setMuted] = useState(false);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -64,6 +65,11 @@ export function YuuraPage() {
     } else if (rootRef.current) {
       await rootRef.current.requestFullscreen();
     }
+  }
+
+  function toggleMuted() {
+    stageRef.current?.setMuted(!muted);
+    setMuted(!muted);
   }
 
   const isOrtho = camera.yaw % 90 === 0;
@@ -130,6 +136,21 @@ export function YuuraPage() {
               <polygon points="8,3 10.2,8 8,7.1 5.8,8" fill={isOrtho ? "#e8c488" : "#b89a74"} />
               <polygon points="8,13 9.8,8.3 8,9.1 6.2,8.3" fill="currentColor" opacity="0.45" />
             </svg>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleMuted}
+            title={muted ? "打开声音" : "静音"}
+            aria-label={muted ? "打开声音" : "静音"}
+            aria-pressed={muted}
+            className="flex size-7 cursor-pointer items-center justify-center rounded-[3px] border border-[#5e4733] bg-[#16110e]/85 text-[#c8a97e] transition-colors hover:border-[#8e6d4b] hover:text-[#f2dec0]"
+          >
+            {muted ? (
+              <VolumeX className="size-3.5" aria-hidden="true" />
+            ) : (
+              <Volume2 className="size-3.5" aria-hidden="true" />
+            )}
           </button>
 
           <button

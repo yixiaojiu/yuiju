@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize2, Minimize2 } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { type OutfitName, outfitLabels } from "../character/character-design";
@@ -30,6 +30,7 @@ export function DevGamePage() {
   const [interactPrompt, setInteractPrompt] = useState<LitInteractPrompt | null>(null);
   const [recordPlaying, setRecordPlaying] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
+  const [muted, setMuted] = useState(false);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -63,6 +64,11 @@ export function DevGamePage() {
     return () => document.removeEventListener("fullscreenchange", syncFullscreen);
   }, []);
 
+  function toggleMuted() {
+    stageRef.current?.setMuted(!muted);
+    setMuted(!muted);
+  }
+
   async function toggleFullscreen() {
     if (document.fullscreenElement) {
       await document.exitFullscreen();
@@ -95,6 +101,21 @@ export function DevGamePage() {
 
       <div className="pointer-events-none absolute top-4 right-4 flex flex-col items-end gap-2">
         <div className="pointer-events-auto flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleMuted}
+            title={muted ? "打开声音" : "静音"}
+            aria-label={muted ? "打开声音" : "静音"}
+            aria-pressed={muted}
+            className="flex cursor-pointer items-center gap-1 rounded-lg border border-amber-200/15 bg-[#121018]/80 px-2.5 py-1.5 text-xs text-amber-50 backdrop-blur-md hover:bg-amber-300/20"
+          >
+            {muted ? (
+              <VolumeX className="size-3.5" aria-hidden="true" />
+            ) : (
+              <Volume2 className="size-3.5" aria-hidden="true" />
+            )}
+            <span>{muted ? "已静音" : "声音"}</span>
+          </button>
           <button
             type="button"
             onClick={toggleFullscreen}
