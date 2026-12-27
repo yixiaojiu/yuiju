@@ -1,9 +1,18 @@
-import type { Object3D } from "three";
+import type { MeshStandardMaterial, Object3D } from "three";
+import type { LitMaterialOptions } from "../../../engine/materials";
 import type { PropKit } from "./prop-shapes";
 
 /**
  * 灯具：乳白玻璃吊灯、台灯、壁灯、蜡烛。灯罩用自发光材质，灯光本身由 lit-lighting 按灯具位置放置。
+ * 每盏灯的灯罩由调用方传入单独一份材质（用 LAMP_GLOW 的配方创建），熄灯时只关掉这一盏的自发光。
  */
+
+/** 灯罩和火苗的材质配方：乳白玻璃、布面灯罩、烛火。 */
+export const LAMP_GLOW = {
+  milkGlass: ["#fff3d6", { emissive: "#ffca7a", emissiveIntensity: 1.32, roughness: 0.28 }],
+  fabric: ["#f6e6c4", { emissive: "#ffbe6a", emissiveIntensity: 0.92, roughness: 0.8 }],
+  flame: ["#fff6dc", { emissive: "#ffbe55", emissiveIntensity: 1.65, roughness: 0.2 }],
+} as const satisfies Record<string, readonly [string, LitMaterialOptions]>;
 
 /** 吊灯：吊线从 topY 垂下，黄铜灯头，钟形乳白玻璃罩，罩口在 y。 */
 export function addPendant(
@@ -13,8 +22,9 @@ export function addPendant(
   y: number,
   z: number,
   topY: number,
+  glass: MeshStandardMaterial,
 ) {
-  const { black, brass, warmShade } = kit.palette;
+  const { black, brass } = kit.palette;
   kit.rod(parent, black, [x, topY, z], [x, y + 0.2, z], 0.008);
   kit.mesh(
     parent,
@@ -38,10 +48,10 @@ export function addPendant(
       [0.035, 0.165],
       [0, 0.17],
     ]),
-    warmShade,
-    { at: [x, y, z], cast: false, receive: false },
+    glass,
+    { at: [x, y, z], cast: false },
   );
-  kit.cylinder(parent, warmShade, x, z, [y, y + 0.012], 0.13, { cast: false, receive: false });
+  kit.cylinder(parent, glass, x, z, [y, y + 0.012], 0.13, { cast: false });
 }
 
 /** 台灯：黄铜底座和灯杆，布面锥形灯罩。 */
@@ -52,9 +62,10 @@ export function addDeskLamp(
   y: number,
   z: number,
   scale: number,
+  shade: MeshStandardMaterial,
 ) {
   const s = scale;
-  const { brass, fabricShade } = kit.palette;
+  const { brass } = kit.palette;
   kit.mesh(
     parent,
     kit.lathe([
@@ -76,8 +87,8 @@ export function addDeskLamp(
       [0.07 * s, 0.37 * s],
       [0, 0.37 * s],
     ]),
-    fabricShade,
-    { at: [x, y, z], cast: false, receive: false },
+    shade,
+    { at: [x, y, z], cast: false },
   );
 }
 
@@ -87,10 +98,11 @@ export function addWallSconce(
   parent: Object3D,
   at: readonly [number, number, number],
   outward: readonly [number, number],
+  glass: MeshStandardMaterial,
 ) {
   const [x, y, z] = at;
   const [ox, oz] = outward;
-  const { brass, warmShade } = kit.palette;
+  const { brass } = kit.palette;
   kit.blob(
     parent,
     brass,
@@ -98,15 +110,21 @@ export function addWallSconce(
     [0.04 + Math.abs(oz) * 0.01, 0.06, 0.04 + Math.abs(ox) * 0.01],
   );
   kit.rod(parent, brass, [x, y, z], [x + ox * 0.12, y + 0.04, z + oz * 0.12], 0.01);
-  kit.blob(parent, warmShade, [x + ox * 0.14, y + 0.09, z + oz * 0.14], [0.065, 0.06, 0.065], {
+  kit.blob(parent, glass, [x + ox * 0.14, y + 0.09, z + oz * 0.14], [0.065, 0.06, 0.065], {
     cast: false,
-    receive: false,
   });
 }
 
-/** 蜡烛：黄铜烛台小碟、奶油色蜡烛、火苗。 */
-export function addCandle(kit: PropKit, parent: Object3D, x: number, y: number, z: number) {
-  const { brass, cream, flame } = kit.palette;
+/** 蜡烛：黄铜烛台小碟、奶油色蜡烛、火苗。返回火苗，熄灭时把它藏起来。 */
+export function addCandle(
+  kit: PropKit,
+  parent: Object3D,
+  x: number,
+  y: number,
+  z: number,
+  flame: MeshStandardMaterial,
+) {
+  const { brass, cream } = kit.palette;
   kit.mesh(
     parent,
     kit.lathe([

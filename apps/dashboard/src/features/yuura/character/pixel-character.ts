@@ -31,7 +31,13 @@ import {
 } from "./character-design";
 import { buildLolita } from "./outfits/lolita";
 import { buildUniform } from "./outfits/uniform";
-import { type PixelActionName, pixelActions } from "./pixel-actions";
+import {
+  defaultGaze,
+  type Gaze,
+  gazePose,
+  type PixelActionName,
+  pixelActions,
+} from "./pixel-actions";
 
 /** 一个屏幕像素对应的世界尺寸。角色总高约 1.6，渲染出来大约 36 个像素。 */
 export const PIXEL = 0.04;
@@ -79,6 +85,8 @@ export type PixelPose = {
   rise: number;
   /** 头相对身体下沉的像素数，用来表现点头。 */
   headDrop: number;
+  /** 头上扬的角度（弧度），仰头看镜头。 */
+  headPitch: number;
   /** 上半身绕腰前倾的角度（弧度）。 */
   lean: number;
   /** 屏幕左侧、右侧两只手的位置。 */
@@ -1102,6 +1110,8 @@ export function createPixelCharacter(
   let loopStart = 0;
   let oneShot: { name: PixelActionName; start: number } | null = null;
   let emote: { name: EmoteName; start: number } | null = null;
+  /** 「仰望」动作此刻望向哪里、眼睛什么样。 */
+  let gaze = defaultGaze;
   /** 最近一帧的时间，play、showEmote 用它作为开始时间，也用来算坐姿腿部过渡步长。 */
   let now = 0;
   /** 坐姿腿部抬起进度（0 站立/走路，1 坐姿屈腿），切换坐姿时平滑过渡约 0.14 秒。 */
@@ -1115,8 +1125,8 @@ export function createPixelCharacter(
     body.position.y = pose.rise * rise;
     waist.rotation.x = pose.lean;
     // 头跟着上身移到前面，但自己保持竖直：脸部像素画按屏幕贴在头上，不跟着头转，
-    // 头一倾斜，3D 的头发、鬓毛和脸部像素画就会错开半格，五官缺行少列。
-    head.rotation.x = -pose.lean;
+    // 头一倾斜，3D 的头发、鬓毛和脸部像素画就会错开半格，五官缺行少列。只有仰望动作会让头上扬。
+    head.rotation.x = -pose.lean - pose.headPitch;
     head.position.y = parts.head.position[1] - pose.headDrop * rise;
     head.position.x = parts.head.position[0] + pose.headShift * PIXEL;
     whole.position.y = pose.jump * rise;
@@ -1168,11 +1178,11 @@ export function createPixelCharacter(
 
     const look = expressions[expression];
     const mouth = pose.mouth ?? look.mouth;
-    // 睁眼时每 3.85 秒眨一次；动作指定了眼睛时两只眼睛都用它。
+    // 表情睁着眼时每 3.85 秒眨一次；动作指定了眼睛时两只眼睛都用它，眨不眨也由动作决定。
     const blinking = time % 3.85 > 3.68;
     const blink = (wanted: EyeShape) => (wanted === "open" && blinking ? "closed" : wanted);
-    const eyes = blink(pose.eyes ?? look.eyes);
-    const rightEyes = blink(pose.eyes ?? look.rightEyes ?? look.eyes);
+    const eyes = pose.eyes ?? blink(look.eyes);
+    const rightEyes = pose.eyes ?? blink(look.rightEyes ?? look.eyes);
     const key = [eyes, rightEyes, mouth, look.blush].join();
     if (painted !== key) {
       painted = key;
@@ -1200,6 +1210,9 @@ export function createPixelCharacter(
     setExpression(name: ExpressionName) {
       expression = name;
     },
+    setGaze(next: Gaze) {
+      gaze = next;
+    },
     /** 在头顶冒一个情绪符号，EMOTE_SECONDS 秒后消失。 */
     showEmote(name: EmoteName) {
       emote = { name, start: now };
@@ -1210,9 +1223,12 @@ export function createPixelCharacter(
       if (oneShot && time - oneShot.start > pixelActions[oneShot.name].duration) {
         oneShot = null;
       }
+      const rest = design.outfits[wearing].restHand;
       const pose = oneShot
-        ? pixelActions[oneShot.name].pose(time - oneShot.start, design.outfits[wearing].restHand)
-        : pixelActions[looping].pose(time - loopStart, design.outfits[wearing].restHand);
+        ? pixelActions[oneShot.name].pose(time - oneShot.start, rest)
+        : looping === "gaze"
+          ? gazePose(time - loopStart, rest, gaze)
+          : pixelActions[looping].pose(time - loopStart, rest);
       applyPose(pose, time, dt);
 
       // 一次性的情绪符号优先，冒出来后 0.5 秒内往上飘 3 像素；动作自带的符号原地显示。

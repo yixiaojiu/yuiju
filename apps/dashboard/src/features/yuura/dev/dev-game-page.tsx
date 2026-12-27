@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { type OutfitName, outfitLabels } from "../character/character-design";
 import type { PixelActionName } from "../character/pixel-actions";
 import { type LitCameraState, type LitInteractPrompt, YuuraStage } from "../engine/stage";
-import { LIT_PRESETS, type LightingPresetId, type LitTuning } from "../engine/tuning";
+import { type LitTuning, type LitWeather, tuningAtHour } from "../engine/tuning";
 import { InteractPrompt } from "../ui/interact-prompt";
 import { CameraControls } from "./camera-controls";
 import { LightingPanel } from "./lighting-panel";
@@ -20,9 +20,11 @@ export function DevGamePage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<YuuraStage | null>(null);
 
-  const [preset, setPreset] = useState<LightingPresetId>("afternoon");
-  // 调光面板在当前预设的基础上实时修改；切换预设时载入那个预设的整套参数。
-  const [tuning, setTuning] = useState<LitTuning>(LIT_PRESETS.afternoon);
+  // 调光面板在当前时刻的参数上实时修改；拖动时刻时载入那个时刻的整套参数。
+  const [hour, setHour] = useState(15);
+  const [tuning, setTuning] = useState<LitTuning>(tuningAtHour(15));
+  const [lamps, setLamps] = useState(1);
+  const [weather, setWeather] = useState<LitWeather>({ cloud: 0, rain: 0 });
   const [panelOpen, setPanelOpen] = useState(false);
   const [activeLoop, setActiveLoop] = useState<PixelActionName>("idle");
   const [outfit, setOutfit] = useState<OutfitName>(INITIAL_OUTFIT);
@@ -39,6 +41,7 @@ export function DevGamePage() {
     }
     const stage = new YuuraStage(container, {
       outfit: INITIAL_OUTFIT,
+      maxElevation: 60,
       controllable: true,
       enableDevShortcuts: true,
       onStationaryLoopChange: setActiveLoop,
@@ -55,6 +58,18 @@ export function DevGamePage() {
   useEffect(() => {
     stageRef.current?.applyTuning(tuning);
   }, [tuning]);
+
+  useEffect(() => {
+    stageRef.current?.setClock(hour);
+  }, [hour]);
+
+  useEffect(() => {
+    stageRef.current?.setLamps(lamps);
+  }, [lamps]);
+
+  useEffect(() => {
+    stageRef.current?.setWeather(weather);
+  }, [weather]);
 
   useEffect(() => {
     const syncFullscreen = () => {
@@ -143,7 +158,7 @@ export function DevGamePage() {
           <LightingPanel
             tuning={tuning}
             onChange={setTuning}
-            onReset={() => setTuning(LIT_PRESETS[preset])}
+            onReset={() => setTuning(tuningAtHour(hour))}
           />
         )}
       </div>
@@ -188,6 +203,17 @@ export function DevGamePage() {
             }`}
           >
             擦杯子 (4)
+          </button>
+          <button
+            type="button"
+            onClick={() => stageRef.current?.toggleStationaryLoop("gaze")}
+            className={`cursor-pointer rounded-lg border px-2.5 py-1 transition ${
+              activeLoop === "gaze"
+                ? "border-amber-300/50 bg-amber-300/25 text-amber-50"
+                : "border-white/10 bg-white/5 text-amber-100 hover:bg-amber-300/20"
+            }`}
+          >
+            仰望
           </button>
           <button
             type="button"
@@ -254,30 +280,62 @@ export function DevGamePage() {
           ))}
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 p-0.5">
-          {(
-            [
-              ["afternoon", "午后斜阳"],
-              ["dusk", "暮色喫茶"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                setPreset(id);
-                setTuning(LIT_PRESETS[id]);
-              }}
-              className={`cursor-pointer rounded-md px-2.5 py-1 transition ${
-                preset === id
-                  ? "bg-amber-300/25 font-medium text-amber-50"
-                  : "text-amber-100/60 hover:text-amber-50"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <label className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1">
+          <span className="text-amber-100/70">时刻</span>
+          <input
+            type="range"
+            min={0}
+            max={24}
+            step={0.25}
+            value={hour}
+            onChange={(event) => {
+              setHour(event.target.valueAsNumber);
+              setTuning(tuningAtHour(event.target.valueAsNumber));
+            }}
+            className="h-3 w-28 accent-amber-300"
+          />
+          <output className="w-10 font-mono tabular-nums">
+            {`${String(Math.floor(hour)).padStart(2, "0")}:${String((hour % 1) * 60).padStart(2, "0")}`}
+          </output>
+        </label>
+
+        <label className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1">
+          <span className="text-amber-100/70">灯</span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.125}
+            value={lamps}
+            onChange={(event) => setLamps(event.target.valueAsNumber)}
+            className="h-3 w-20 accent-amber-300"
+          />
+          <output className="w-6 font-mono tabular-nums">{lamps * 8}</output>
+        </label>
+
+        {(
+          [
+            ["cloud", "云量"],
+            ["rain", "雨量"],
+          ] as const
+        ).map(([key, label]) => (
+          <label
+            key={key}
+            className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1"
+          >
+            <span className="text-amber-100/70">{label}</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={weather[key]}
+              onChange={(event) => setWeather({ ...weather, [key]: event.target.valueAsNumber })}
+              className="h-3 w-20 accent-amber-300"
+            />
+            <output className="w-8 font-mono tabular-nums">{weather[key].toFixed(2)}</output>
+          </label>
+        ))}
 
         <CameraControls
           camera={camera}

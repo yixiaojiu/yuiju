@@ -1,3 +1,4 @@
+import type { Vec3 } from "../character-design";
 import type { NpcKit } from "./npc-character";
 import type { NpcBodyBuild, NpcHandPose } from "./npc-presets";
 
@@ -126,14 +127,14 @@ export function pleatedSkirt({ actor, sculpt }: NpcKit, color: string, stripeCol
 }
 
 /** 裤腰/胯部放样 + 左右两条圆润短裤腿。 */
-export function trousers({ actor, metrics, sculpt }: NpcKit, color: string) {
+export function trousers({ actor, legs, metrics, sculpt }: NpcKit, color: string) {
   sculpt(actor, color, [
     [0.23, 0, 0, metrics.hipRx * 0.95, metrics.hipRz * 0.92],
     [0.31, 0, 0, metrics.hipRx, metrics.hipRz],
     [0.39, 0, 0, metrics.waistRx, metrics.waistRz],
   ]);
-  for (const side of [-1, 1]) {
-    sculpt(actor, color, [
+  for (const { side, leg } of legs) {
+    sculpt(leg, color, [
       [0.065, side * 0.084, 0, 0.072, 0.068],
       [0.16, side * 0.084, 0, 0.078, 0.074],
       [0.26, side * 0.082, 0, 0.084, 0.08],
@@ -142,12 +143,12 @@ export function trousers({ actor, metrics, sculpt }: NpcKit, color: string) {
 }
 
 /** 一双鞋：方头乐福鞋或圆头鞋。 */
-export function shoes({ actor, oval, block }: NpcKit, color: string, style: "loafer" | "round") {
-  for (const side of [-1, 1]) {
+export function shoes({ legs, oval, block }: NpcKit, color: string, style: "loafer" | "round") {
+  for (const { side, leg } of legs) {
     if (style === "round") {
-      oval(actor, color, [0.082, 0.036, 0.025], [0.064, 0.038, 0.078], [0, 0, 0], undefined, side);
+      oval(leg, color, [0.082, 0.036, 0.025], [0.064, 0.038, 0.078], [0, 0, 0], undefined, side);
     } else {
-      block(actor, color, [0.082, 0.034, 0.025], [0.105, 0.05, 0.125], [0, 0, 0], undefined, side);
+      block(leg, color, [0.082, 0.034, 0.025], [0.105, 0.05, 0.125], [0, 0, 0], undefined, side);
     }
   }
 }
@@ -199,13 +200,9 @@ export function jacketFront(
   }
 }
 
-/** 3D 圆形小手：身前轻拢或自然垂于体侧。 */
-export function hands({ actor, colors, metrics, oval }: NpcKit, pose: NpcHandPose) {
-  for (const side of [-1, 1]) {
-    const handPos: readonly [number, number, number] =
-      pose === "front"
-        ? [0.09, 0.37, metrics.waistRz + 0.045]
-        : [metrics.waistRx + 0.032, 0.38, 0.045];
-    oval(actor, colors.skin, handPos, [0.07, 0.065, 0.062], [0, 0, 0], undefined, side);
-  }
+/** 画面右边那只手的待机位置：身前轻拢或自然垂于体侧，另一只手镜像。 */
+export function restHand(metrics: BodyMetrics, pose: NpcHandPose): Vec3 {
+  return pose === "front"
+    ? [0.09, 0.37, metrics.waistRz + 0.045]
+    : [metrics.waistRx + 0.032, 0.38, 0.045];
 }

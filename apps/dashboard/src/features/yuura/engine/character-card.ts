@@ -16,7 +16,9 @@ import {
 } from "three";
 import { defaultCharacterDesign, type OutfitName } from "../character/character-design";
 import { createFoxCharacter, type FoxActionName } from "../character/fox-character";
-import type { PixelActionName } from "../character/pixel-actions";
+import { createNpcCharacter } from "../character/npc/npc-character";
+import type { NpcPresetId } from "../character/npc/npc-presets";
+import type { Gaze, PixelActionName } from "../character/pixel-actions";
 import {
   aimPixelCamera,
   createPixelCamera,
@@ -43,7 +45,7 @@ type PixelCardActor = {
 };
 
 /**
- * 通用 64×64 离屏像素立牌管线（悠乃、叶丸等角色共用）：
+ * 通用 64×64 离屏像素立牌管线（悠乃、叶丸、客人共用）：
  * 按专用正交相机产出描边纹理、像素深度贴图与相机空间法线贴图，交给场景立牌统一受光、遮挡与投射阴影。
  */
 function createPixelCardBase(actor: PixelCardActor, camera: OrthographicCamera) {
@@ -241,6 +243,9 @@ export function createLitCharacterCard(outfit: OutfitName) {
     setExpression(expression: ExpressionName) {
       character.setExpression(expression);
     },
+    setGaze(gaze: Gaze) {
+      character.setGaze(gaze);
+    },
     showEmote(emote: EmoteName) {
       character.showEmote(emote);
     },
@@ -267,3 +272,12 @@ export function createLitFoxCard(initialAction: FoxActionName = "sit") {
 }
 
 export type LitFoxCard = ReturnType<typeof createLitFoxCard>;
+
+/** 客人（NPC）64×64 离屏受光立牌，姿势由外面逐帧摆。 */
+export function createLitNpcCard(presetId: NpcPresetId) {
+  const camera = createPixelCamera(CARD_PIXELS, CARD_PIXELS, CARD_FOCUS);
+  const npc = createNpcCharacter(presetId);
+  return { ...createPixelCardBase(npc, camera), setPose: npc.setPose };
+}
+
+export type LitNpcCard = ReturnType<typeof createLitNpcCard>;

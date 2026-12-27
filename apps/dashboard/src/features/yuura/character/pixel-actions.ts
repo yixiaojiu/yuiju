@@ -1,4 +1,4 @@
-import type { Vec3 } from "./character-design";
+import type { EyeShape, Vec3 } from "./character-design";
 import type { PixelPose } from "./pixel-character";
 
 /**
@@ -39,6 +39,7 @@ function stand(t: number, rest: Vec3): PixelPose {
   return {
     rise: Math.sin(t * 2) < -0.6 ? -1 : 0,
     headDrop: 0,
+    headPitch: 0,
     lean: 0,
     hands: [mirror(rest), rest],
     step: null,
@@ -64,6 +65,40 @@ const holdAt: Vec3 = [0.14, 0.634, 0.32],
   pushedAt: Vec3 = [0.08, 0.62, 0.55];
 /** 吃东西时手送到的位置：嘴巴正下方、脸的前面，不挡住眼睛。 */
 const mouthAt: Vec3 = [0.05, 0.7, 0.34];
+/** 仰望时两次眨眼之间的秒数，轮流使用：间隔不规则，看不出循环。 */
+const GAZE_BLINK_GAPS = [5.4, 8.1, 6.3, 8.8, 5.9, 7.2];
+const GAZE_BLINK_CYCLE = GAZE_BLINK_GAPS.reduce((sum, gap) => sum + gap, 0);
+
+/** 凝望的样子：头上扬的角度（度，负数是低头）和睁着时的眼睛。 */
+export type Gaze = { pitch: number; eyes: EyeShape };
+export const defaultGaze: Gaze = { pitch: 20, eyes: "open" };
+
+/** 凝望时的眼睛：到眨眼的时刻慢慢合上、停一下、再慢慢睁开，共 0.5 秒。 */
+function gazeEyes(t: number, opened: EyeShape): EyeShape {
+  let left = t % GAZE_BLINK_CYCLE;
+  for (const gap of GAZE_BLINK_GAPS) {
+    if (left < gap) {
+      const closing = left - (gap - 0.5);
+      if (closing < 0) {
+        return opened;
+      }
+      return closing < 0.12 || closing > 0.36 ? "sleepy" : "closed";
+    }
+    left -= gap;
+  }
+  return opened;
+}
+
+/** 一动不动地望着一个方向：不做呼吸起伏，只偶尔眨眼。 */
+export function gazePose(t: number, rest: Vec3, gaze: Gaze): PixelPose {
+  return {
+    ...stand(t, rest),
+    rise: 0,
+    headPitch: (gaze.pitch * Math.PI) / 180,
+    eyes: gazeEyes(t, gaze.eyes),
+  };
+}
+
 export const pixelActions = {
   idle: { label: "待机", loop: true, duration: 0, pose: stand },
   sit: {
@@ -442,6 +477,12 @@ export const pixelActions = {
       // 整个人转向一侧看一眼，再转回原来的朝向。
       turn: t > 0.2 && t < 1.3 ? Math.PI / 2 : 0,
     }),
+  },
+  gaze: {
+    label: "仰望",
+    loop: true,
+    duration: 0,
+    pose: (t, rest) => gazePose(t, rest, defaultGaze),
   },
 } satisfies Record<string, PixelAction>;
 

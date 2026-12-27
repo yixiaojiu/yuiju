@@ -106,6 +106,8 @@ const eyeLabels: Record<EyeShape, string> = {
   sharp: "上挑",
   sleepy: "半睁",
   narrow: "细眼",
+  dull: "失神",
+  hollow: "空洞",
 };
 const mouthLabels: Record<MouthShape, string> = {
   line: "平嘴",

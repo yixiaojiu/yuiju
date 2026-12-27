@@ -44,6 +44,8 @@ const groups: {
       { key: "windowLightIntensity", label: "窗光", min: 0, max: 10, step: 0.1 },
       { key: "windowBackdropIntensity", label: "窗户亮度", min: 0, max: 4, step: 0.01 },
       { key: "shaftStrength", label: "光柱", min: 0, max: 0.6, step: 0.01 },
+      { key: "sunElevation", label: "窗光高度角", min: 15, max: 75, step: 1 },
+      { key: "sunAzimuth", label: "窗光偏转", min: -60, max: 60, step: 1 },
     ],
     colors: [
       { key: "windowLightColor", label: "窗光" },
@@ -70,7 +72,7 @@ const groups: {
       { key: "characterBands", label: "明暗分档", min: 0, max: 6, step: 1 },
       { key: "characterContactShadow", label: "脚下阴影", min: 0, max: 1, step: 0.01 },
     ],
-    colors: [],
+    colors: [{ key: "characterNightLight", label: "熄灯底光" }],
   },
 ];
 

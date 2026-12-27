@@ -198,9 +198,6 @@ export function createPropKit(materials: LitMaterials) {
       emissiveIntensity: 0.12,
       doubleSide: true,
     }),
-    warmShade: m("#fff3d6", { emissive: "#ffca7a", emissiveIntensity: 1.32, roughness: 0.28 }),
-    fabricShade: m("#f6e6c4", { emissive: "#ffbe6a", emissiveIntensity: 0.92, roughness: 0.8 }),
-    flame: m("#fff6dc", { emissive: "#ffbe55", emissiveIntensity: 1.65, roughness: 0.2 }),
     bulb: m("#fff3d1", { emissive: "#ffbf60", emissiveIntensity: 1.4, roughness: 0.2 }),
     shelfStrip: m("#ffdfb0", { emissive: "#ffb35c", emissiveIntensity: 0.72, roughness: 0.5 }),
   };

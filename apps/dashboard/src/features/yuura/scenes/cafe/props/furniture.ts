@@ -475,9 +475,17 @@ export function addWallClock(kit: PropKit, parent: Object3D, x: number, y: numbe
     at: [x, y + 0.16, z + 0.095],
     cast: false,
   });
-  // 时针（约 4 点半方向）和分针（约 8 点方向）
-  kit.rod(parent, black, [x, y + 0.16, z + 0.1], [x + 0.045, y + 0.125, z + 0.1], 0.008);
-  kit.rod(parent, black, [x, y + 0.16, z + 0.1], [x - 0.068, y + 0.12, z + 0.1], 0.006);
+  // 时针和分针：不转时都指向 12 点，由场景按时刻转
+  const [hourHand, minuteHand] = [
+    { length: 0.057, radius: 0.008 },
+    { length: 0.079, radius: 0.006 },
+  ].map(({ length, radius }) => {
+    const hand = new Group();
+    hand.position.set(x, y + 0.16, z + 0.1);
+    kit.rod(hand, black, [0, 0, 0], [0, length, 0], radius);
+    parent.add(hand);
+    return hand;
+  });
   kit.blob(parent, brass, [x, y + 0.16, z + 0.104], [0.012, 0.012, 0.01], { cast: false });
 
   // 下部钟摆箱：木框、暗色内腔和以表盘下沿为枢轴的黄铜圆摆
@@ -504,7 +512,7 @@ export function addWallClock(kit: PropKit, parent: Object3D, x: number, y: numbe
   kit.mesh(parent, kit.roundedBox(0.28, 0.04, 0.09, 0.012), woodDark, {
     at: [x, y - 0.35, z + 0.045],
   });
-  return { pendulum };
+  return { pendulum, hourHand, minuteHand };
 }
 
 const BOOK_COLORS = [

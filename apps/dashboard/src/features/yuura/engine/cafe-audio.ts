@@ -21,6 +21,7 @@ const SFX_FILES = {
   needleLift: "needle-lift.wav",
   vinylCrackle: "vinyl-crackle.wav",
   roomTone: "room-tone.wav",
+  rain: "rain.wav",
 } as const;
 
 type SfxName = keyof typeof SFX_FILES;
@@ -48,6 +49,7 @@ const GAIN = {
   needle: 0.55,
   vinylCrackle: 0.1,
   roomTone: 0.22,
+  rain: 0.4,
   music: 0.35,
 };
 
@@ -107,6 +109,14 @@ export function createCafeAudio(scene: Scene, sources: SoundSources, recordPlayi
   crackleGain.gain.value = recordOn ? GAIN.vinylCrackle : 0;
   crackleGain.connect(pannerAt(sources.recordPlayer));
 
+  /** 隔着窗的雨声：一直循环，滤掉高频显得闷，音量跟着雨量走。 */
+  const rainGain = context.createGain();
+  rainGain.gain.value = 0;
+  const rainMuffle = context.createBiquadFilter();
+  rainMuffle.type = "lowpass";
+  rainMuffle.frequency.value = 1800;
+  rainGain.connect(rainMuffle).connect(output);
+
   // 音乐用流式播放，不整首解码进内存；接到唱片机位置的声像上。
   const music = document.createElement("audio");
   const shuffled = [...PLAYLIST].sort(() => Math.random() - 0.5);
@@ -144,7 +154,13 @@ export function createCafeAudio(scene: Scene, sources: SoundSources, recordPlayi
     crackle.connect(crackleGain);
     crackle.start();
 
-    loopSources.push(room, crackle);
+    const rain = context.createBufferSource();
+    rain.buffer = loaded.rain;
+    rain.loop = true;
+    rain.connect(rainGain);
+    rain.start();
+
+    loopSources.push(room, crackle, rain);
   }
 
   const loader = new AudioLoader();
@@ -185,6 +201,10 @@ export function createCafeAudio(scene: Scene, sources: SoundSources, recordPlayi
     },
     setMuted(muted: boolean) {
       listener.setMasterVolume(muted ? 0 : 1);
+    },
+    /** 雨量 0~1。 */
+    setRain(amount: number) {
+      rainGain.gain.setTargetAtTime(GAIN.rain * amount, context.currentTime, 0.4);
     },
     /** 钟摆经过中点：滴、答交替。 */
     clockTick() {

@@ -1,6 +1,8 @@
 import {
   ACESFilmicToneMapping,
+  AdditiveBlending,
   AgXToneMapping,
+  type Blending,
   CircleGeometry,
   Color,
   HalfFloatType,
@@ -9,27 +11,33 @@ import {
   MeshDepthMaterial,
   MeshDistanceMaterial,
   NeutralToneMapping,
+  NoBlending,
   OrthographicCamera,
   PCFShadowMap,
   PlaneGeometry,
   RGBADepthPacking,
   Scene,
   ShaderMaterial,
+  type Texture,
   type ToneMapping,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type { OutfitName } from "../character/character-design";
-import type { PixelActionName } from "../character/pixel-actions";
+import type { NpcPresetId } from "../character/npc/npc-presets";
+import type { Gaze, PixelActionName } from "../character/pixel-actions";
 import type { EmoteName, ExpressionName } from "../character/pixel-character";
 import { createLitLighting } from "../scenes/cafe/cafe-lighting";
+import { createCafeRain } from "../scenes/cafe/cafe-rain";
 import {
   buildLitCafe,
   LIT_CUSTOMER_RADIUS,
@@ -46,14 +54,22 @@ import {
   CARD_PIXELS,
   createLitCharacterCard,
   createLitFoxCard,
+  createLitNpcCard,
   type LitCharacterCard,
   type LitFoxCard,
+  type LitNpcCard,
   type LitPixelCard,
 } from "./character-card";
 import { createLitMaterials } from "./materials";
 import { PixelRenderPass } from "./pixel-pass";
 import { createLitTextures } from "./textures";
-import { LIT_PRESETS, type LitTuning, type ToneMappingName } from "./tuning";
+import {
+  type LitTuning,
+  type LitWeather,
+  type ToneMappingName,
+  tuningAtHour,
+  withWeather,
+} from "./tuning";
 
 const VIEW_GRID = { width: 268, height: 158, minScale: 3 };
 const TONE_MAPPINGS: Record<ToneMappingName, ToneMapping> = {
@@ -65,7 +81,7 @@ const TONE_MAPPINGS: Record<ToneMappingName, ToneMapping> = {
 const WALK_SPEED = 1.15;
 const RUN_SPEED = 2.4;
 
-/** 相机状态：水平视角（0°~359° 整数，0° 为正面）和俯视角（0°~30° 整数）。 */
+/** 相机状态：水平视角（0°~359° 整数，0° 为正面）和俯视角（0° 到页面给的上限，整数）。 */
 export type LitCameraState = { yaw: number; elevation: number };
 /** 当前客区可供玩家按 F 键触发的交互提示（类似原神右侧交互胶囊）。 */
 export type LitInteractPrompt = { id: string; label: string };
@@ -92,10 +108,10 @@ const WALL_OUTWARD: Record<LitWallSide, readonly [number, number]> = {
   front: [0, 1],
 };
 /**
- * 俯视角在 0°~30° 之间连续可调（度）：0° 是平视，像横版游戏只看到立面；30° 是上限也是开局角度，
- * 贴图和家具按它设计。再高的话，脸部像素画始终按屏幕方向投影，角色会像在仰头看镜头。
+ * 开局和回正时的俯视角（度）：0° 是平视，像横版游戏只看到立面；贴图和家具按 30° 设计。
+ * 上限由页面通过 maxElevation 给出，再高的话，脸部像素画始终按屏幕方向投影，角色会像在仰头看镜头。
  */
-const MAX_ELEVATION = 30;
+const DEFAULT_ELEVATION = 30;
 /** 按住 Z/C 时俯视角每秒变化的度数：从 0° 调到 30° 大约 1.2 秒。 */
 const ELEVATION_SPEED = 25;
 /** 镜头跟着玩家走，画面中心对准角色的半身高（米）。 */
@@ -189,6 +205,79 @@ function createGradingPass() {
   );
 }
 
+/** 长曝光合成：把多次渲染的画面按相同权重叠加到一张浮点画面上，再输出到画布。 */
+function createExposureBlend() {
+  const createMaterial = (blending: Blending) =>
+    new ShaderMaterial({
+      uniforms: { source: { value: null }, weight: { value: 1 } },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D source;
+        uniform float weight;
+        varying vec2 vUv;
+        void main() {
+          gl_FragColor = vec4(texture2D(source, vUv).rgb * weight, 1.0);
+        }
+      `,
+      blending,
+      depthTest: false,
+      depthWrite: false,
+    });
+  const add = createMaterial(AdditiveBlending);
+  const copy = createMaterial(NoBlending);
+  const quad = new FullScreenQuad(add);
+  const sum = new WebGLRenderTarget(2, 2, { type: HalfFloatType });
+  copy.uniforms.source.value = sum.texture;
+
+  return {
+    setSize(width: number, height: number) {
+      sum.setSize(width, height);
+    },
+    /** 第 index 次（从 0 起，共 count 次）渲染的画面叠加进来；第 0 次先清空。 */
+    add(renderer: WebGLRenderer, texture: Texture, index: number, count: number) {
+      add.uniforms.source.value = texture;
+      add.uniforms.weight.value = 1 / count;
+      quad.material = add;
+      renderer.setRenderTarget(sum);
+      renderer.autoClear = index === 0;
+      quad.render(renderer);
+      renderer.autoClear = true;
+    },
+    output(renderer: WebGLRenderer) {
+      quad.material = copy;
+      renderer.setRenderTarget(null);
+      quad.render(renderer);
+    },
+    dispose() {
+      add.dispose();
+      copy.dispose();
+      quad.dispose();
+      sum.dispose();
+    },
+  };
+}
+
+/** 一位客人在某一刻的位置和姿势。 */
+export type LitCustomer = {
+  preset: NpcPresetId;
+  position: readonly [number, number, number];
+  facing: number;
+  action: PixelActionName;
+  /** 动作进行到第几秒。 */
+  actionTime: number;
+  /** 坐着时是座位 id（LIT_SEATS），这个座位前会摆上咖啡；没坐时为 null。 */
+  seatId: string | null;
+};
+
+/** 悠乃的状态：凝望的方向和眼睛，以及褪色的程度（0 原色，1 全灰）。 */
+export type YuunoMood = { gaze: Gaze; fade: number };
+
 type CharacterEntity<TCard extends LitPixelCard = LitPixelCard> = {
   card: TCard;
   mesh: Mesh;
@@ -203,6 +292,14 @@ export type YuuraStageOptions = {
   outfit: OutfitName;
   /** 是否允许 WASD/F 操控角色。正式页目前尚未制作玩家角色，设为 false 让悠乃安静待在吧台。 */
   controllable?: boolean;
+  /** 俯视角上限（度）：正式页 30°，调试页放开到 60° 试延时摄影的机位。 */
+  maxElevation: number;
+  /** 画面固定分成这么多像素格，铺满容器（逐帧录制的固定取景）；不给时按窗口大小取整数倍。 */
+  pixelGrid?: { width: number; height: number };
+  /** 为 true 时舞台不自己逐帧刷新，由页面调用 renderFrame 按固定步长推进（逐帧离线录制）。 */
+  manualFrames?: boolean;
+  /** 会来店里的客人造型，每种造型同一时刻只能有一位在店里。 */
+  customerPresets?: readonly NpcPresetId[];
   /** 开启数字键 1~5 等测试动作快捷键，仅在 `/yuura/dev/game` 调试页开启。 */
   enableDevShortcuts?: boolean;
   onStationaryLoopChange?: (action: PixelActionName) => void;
@@ -223,6 +320,7 @@ export class YuuraStage {
   private readonly materials = createLitMaterials();
   private readonly cafe: ReturnType<typeof buildLitCafe>;
   private readonly lighting: ReturnType<typeof createLitLighting>;
+  private readonly rain: ReturnType<typeof createCafeRain>;
   private readonly audio: CafeAudio;
 
   private readonly composer: EffectComposer;
@@ -231,10 +329,12 @@ export class YuuraStage {
   private readonly bloomPass: UnrealBloomPass;
   private readonly outputPass: OutputPass;
   private readonly gradingPass: ShaderPass;
+  private readonly exposureBlend = createExposureBlend();
 
   private readonly characterGeo: PlaneGeometry;
   private readonly yuuno: CharacterEntity<LitCharacterCard>;
   private readonly yamaru: CharacterEntity<LitFoxCard>;
+  private readonly customers: ReadonlyMap<NpcPresetId, CharacterEntity<LitNpcCard>>;
   /** 当前按住的方向键集合，每帧合成为相机空间 8 向移动方向。 */
   private readonly heldMoveKeys = new Set<string>();
   /** 按住 Shift 时跑步。 */
@@ -254,9 +354,11 @@ export class YuuraStage {
   /** 右键拖拽轨道视角状态：正在拖拽时记录 pointerId 和上一次鼠标坐标。 */
   private dragTurn: { pointerId: number; lastX: number; lastY: number } | null = null;
   /** 上次上报给 UI 的角度状态，整数度数变化时才触发 React 状态更新。 */
-  private reportedCamera: LitCameraState = { yaw: 0, elevation: MAX_ELEVATION };
+  private reportedCamera: LitCameraState = { yaw: 0, elevation: DEFAULT_ELEVATION };
   /** 当前俯视角（度）。 */
-  private elevationDegrees = MAX_ELEVATION;
+  private elevationDegrees = DEFAULT_ELEVATION;
+  /** 俯视角上限（度）。 */
+  private readonly maxElevation: number;
   /** 按住 C（1）或 Z（-1）时俯视角持续抬高或压低；松开为 0。 */
   private heldTilt: 1 | -1 | 0 = 0;
   private readonly onCameraChange?: (camera: LitCameraState) => void;
@@ -272,18 +374,27 @@ export class YuuraStage {
   /** 走路时累计的步数（小数），每跨过一个整数落一步、响一声脚步。 */
   private stepCount = 0;
   private stationaryLoop: PixelActionName = "idle";
-  private tuning: LitTuning = LIT_PRESETS.afternoon;
+  /**
+   * 晴天时的调光参数，实际生效的 tuning 是它叠加天气之后的结果。
+   * 开局是午后 15 时的光线，页面可以用 applyTuning 换成别的时刻。
+   */
+  private clearTuning: LitTuning = tuningAtHour(15);
+  private weather: LitWeather = { cloud: 0, rain: 0 };
+  private tuning: LitTuning = this.clearTuning;
   private readonly onStationaryLoopChange?: (action: PixelActionName) => void;
 
   private time = 0;
   private lastFrame = performance.now();
   private frameId = 0;
+  private readonly pixelGrid?: { width: number; height: number };
   private readonly resizeObserver: ResizeObserver;
 
   constructor(container: HTMLElement, options: YuuraStageOptions) {
     this.container = container;
     this.controllable = options.controllable ?? false;
     this.enableDevShortcuts = options.enableDevShortcuts ?? false;
+    this.maxElevation = options.maxElevation;
+    this.pixelGrid = options.pixelGrid;
     this.onStationaryLoopChange = options.onStationaryLoopChange;
     this.onCameraChange = options.onCameraChange;
     this.onInteractChange = options.onInteractChange;
@@ -299,7 +410,8 @@ export class YuuraStage {
 
     this.cafe = buildLitCafe(this.textures, this.materials, () => this.audio.clockTick());
     this.lighting = createLitLighting(this.cafe);
-    this.scene.add(this.cafe.root, this.lighting.lightGroup);
+    this.rain = createCafeRain(this.cafe.sunWindows);
+    this.scene.add(this.cafe.root, this.lighting.lightGroup, this.rain.root);
     this.audio = createCafeAudio(this.scene, this.cafe.soundSources, this.cafe.isRecordPlaying);
     this.scene.background = this.lighting.background;
 
@@ -309,6 +421,13 @@ export class YuuraStage {
     // 叶丸默认蜷缩在右下角小窝软垫上打盹，软垫内部不需要地面接触影。
     this.yamaru = this.createCharacterEntity(createLitFoxCard("sleep"), 5 * LIT_PIXEL);
     this.yamaru.footShadow.visible = false;
+    this.customers = new Map(
+      (options.customerPresets ?? []).map((preset) => [
+        preset,
+        this.createCharacterEntity(createLitNpcCard(preset), 9 * LIT_PIXEL),
+      ]),
+    );
+    this.placeCustomers([]);
 
     const composerTarget = new WebGLRenderTarget(2, 2, { type: HalfFloatType });
     this.composer = new EffectComposer(this.renderer, composerTarget);
@@ -323,7 +442,7 @@ export class YuuraStage {
     this.composer.addPass(this.outputPass);
     this.composer.addPass(this.gradingPass);
 
-    this.applyTuning(this.tuning);
+    this.applyTuning(this.clearTuning);
     this.resize();
     this.resizeObserver = new ResizeObserver(this.resize);
     this.resizeObserver.observe(container);
@@ -338,11 +457,67 @@ export class YuuraStage {
     canvas.addEventListener("pointerup", this.handlePointerUp);
     canvas.addEventListener("pointercancel", this.handlePointerUp);
     canvas.addEventListener("contextmenu", this.handleContextMenu);
-    this.frameId = requestAnimationFrame(this.tick);
+    if (!options.manualFrames) {
+      this.frameId = requestAnimationFrame(this.tick);
+    }
+  }
+
+  /**
+   * 手动推进 dt 秒并渲染一帧，返回画布：调用方要在同一个任务里读取画面（toDataURL），之后画布内容不保证保留。
+   * exposures 是这一帧曝光期间客人先后所在的位置，每组渲染一次再平均成一张：移动的客人变成半透明的拖影，
+   * 悠乃和店面在这几次渲染里不动，保持清晰。
+   */
+  renderFrame(dt: number, exposures: readonly (readonly LitCustomer[])[]): HTMLCanvasElement {
+    this.composer.renderToScreen = false;
+    for (const [index, customers] of exposures.entries()) {
+      this.placeCustomers(customers);
+      this.advance(index === 0 ? dt : 0);
+      this.exposureBlend.add(
+        this.renderer,
+        this.composer.readBuffer.texture,
+        index,
+        exposures.length,
+      );
+    }
+    this.exposureBlend.output(this.renderer);
+    return this.renderer.domElement;
+  }
+
+  setShopDoorOpen(open: boolean) {
+    if (this.cafe.isDoorOpen !== open) {
+      this.cafe.toggleShopDoor();
+    }
+  }
+
+  /** 把客人摆到给定的位置和姿势，没列出的造型不在店里。 */
+  private placeCustomers(customers: readonly LitCustomer[]) {
+    for (const entity of this.customers.values()) {
+      entity.mesh.visible = false;
+      entity.footShadow.visible = false;
+    }
+    for (const { preset, position, facing, action, actionTime, seatId } of customers) {
+      const entity = this.customers.get(preset)!;
+      entity.mesh.visible = true;
+      entity.footShadow.visible = seatId === null;
+      entity.card.setPose(action, actionTime, seatId !== null);
+      entity.card.setFacing(facing, this.cameraYaw);
+      this.placeCharacter(entity, position[0], position[2], position[1]);
+    }
+    this.cafe.serveCups(customers.flatMap(({ seatId }) => seatId ?? []));
+    const present = customers.map(({ preset }) => preset);
+    this.cafe.setGuestUmbrellas(
+      this.weather.rain > 0
+        ? [...this.customers.keys()].flatMap((preset, slot) =>
+            present.includes(preset) ? slot : [],
+          )
+        : [],
+    );
   }
 
   /** 应用一整套调光参数：灯光、色调映射和曝光、泛光、调色、渲染方式；角色受光在每帧按位置采样。 */
-  applyTuning(tuning: LitTuning) {
+  applyTuning(clearTuning: LitTuning) {
+    this.clearTuning = clearTuning;
+    const tuning = withWeather(clearTuning, this.weather);
     this.tuning = tuning;
     this.lighting.apply(tuning);
     this.renderer.toneMapping = TONE_MAPPINGS[tuning.toneMapping];
@@ -357,6 +532,31 @@ export class YuuraStage {
     // 像素网格下一个画面像素放大了好几倍，浮尘和蒸汽按 1 个像素格左右的大小画。
     this.lighting.setPointScale(tuning.renderMode === "pixel" ? 0.4 : 1);
     this.yuuno.footShadow.material.opacity = tuning.characterContactShadow;
+    this.updateCharacterLighting();
+    this.rain.set(
+      this.weather.rain,
+      this.lighting.background,
+      this.cafe.windowBackdropMaterial.color,
+      tuning.windowBackdropIntensity,
+    );
+  }
+
+  /** 换天气：云量和雨量都是 0~1，逐渐改变数值就是逐渐转阴、下雨、放晴。 */
+  setWeather(weather: LitWeather) {
+    this.weather = weather;
+    this.applyTuning(this.clearTuning);
+    this.cafe.setDoorwayWetness(weather.rain);
+    this.audio.setRain(weather.rain);
+  }
+
+  /** 把挂钟拨到某个时刻（0~24 时）。 */
+  setClock(hour: number) {
+    this.cafe.setClock(hour);
+  }
+
+  /** 店里亮着的灯：0 全灭，1 全亮，中间按顺序一盏盏亮起（打烊时倒过来一盏盏熄灭）。 */
+  setLamps(level: number) {
+    this.lighting.setLamps(level);
     this.updateCharacterLighting();
   }
 
@@ -375,6 +575,12 @@ export class YuuraStage {
 
   setExpression(expression: ExpressionName) {
     this.yuuno.card.setExpression(expression);
+  }
+
+  /** 悠乃做「仰望」动作时望向哪里、眼睛什么样，以及她褪色的程度（0 原色，1 全灰）。 */
+  setYuunoMood({ gaze, fade }: YuunoMood) {
+    this.yuuno.card.setGaze(gaze);
+    this.yuuno.material.uniforms.fade.value = fade;
   }
 
   showEmote(emote: EmoteName) {
@@ -669,7 +875,7 @@ export class YuuraStage {
   /** 一键平滑回正默认视角（水平正面 0°、俯视角 30°）。 */
   resetCamera() {
     this.resetYaw();
-    this.setElevationDegrees(MAX_ELEVATION);
+    this.setElevationDegrees(DEFAULT_ELEVATION);
   }
 
   /** 开始或停止调俯视角：1 抬高（更俯瞰），-1 压低（更平视），0 停在当前角度。 */
@@ -677,8 +883,9 @@ export class YuuraStage {
     this.heldTilt = direction;
   }
 
-  private setElevationDegrees(next: number) {
-    const clamped = Math.min(Math.max(next, 0), MAX_ELEVATION);
+  /** 直接设定俯视角（度），限制在 0° 到上限之间。 */
+  setElevationDegrees(next: number) {
+    const clamped = Math.min(Math.max(next, 0), this.maxElevation);
     if (clamped === this.elevationDegrees) {
       return;
     }
@@ -695,7 +902,7 @@ export class YuuraStage {
   }
 
   /**
-   * 按住时俯视角匀速变化，到 0° 或 30° 停住。
+   * 按住时俯视角匀速变化，到 0° 或上限停住。
    * 场景相机和角色专用相机一起换，角色立牌按新角度换算脚底位置和深度。
    */
   private tiltCamera(dt: number) {
@@ -733,9 +940,11 @@ export class YuuraStage {
     this.bloomPass.dispose();
     this.gradingPass.dispose();
     this.outputPass.dispose();
+    this.exposureBlend.dispose();
     this.composer.dispose();
     this.audio.dispose();
     this.lighting.dispose();
+    this.rain.dispose();
     this.cafe.dispose();
     this.materials.dispose();
     this.textures.dispose();
@@ -744,7 +953,7 @@ export class YuuraStage {
   }
 
   private get characters(): readonly CharacterEntity[] {
-    return [this.yuuno, this.yamaru];
+    return [this.yuuno, this.yamaru, ...this.customers.values()];
   }
 
   /**
@@ -790,10 +999,21 @@ export class YuuraStage {
         spotCones: { value: pairs(spots.length) },
         lightStrength: { value: 1 },
         minLight: { value: 0 },
+        nightLight: { value: new Color() },
+        lampShare: { value: 1 },
+        fade: { value: 0 },
+        sunWallX: { value: LIT_ROOM.minX },
+        sunWindows: {
+          value: this.cafe.sunWindows.map(({ y, z }) => new Vector4(y[0], y[1], z[0], z[1])),
+        },
         maxLight: { value: 0 },
         bands: { value: 0 },
       },
-      defines: { POINT_COUNT: points.length, SPOT_COUNT: spots.length },
+      defines: {
+        POINT_COUNT: points.length,
+        SPOT_COUNT: spots.length,
+        WINDOW_COUNT: this.cafe.sunWindows.length,
+      },
       vertexShader: `
         varying vec2 vUv; varying vec3 vWorld;
         void main(){
@@ -812,12 +1032,39 @@ export class YuuraStage {
         uniform vec3 spotPositions[SPOT_COUNT]; uniform vec3 spotColors[SPOT_COUNT]; uniform vec2 spotRanges[SPOT_COUNT];
         uniform vec3 spotDirections[SPOT_COUNT]; uniform vec2 spotCones[SPOT_COUNT];
         uniform float lightStrength; uniform float minLight; uniform float maxLight; uniform float bands;
+        uniform vec3 nightLight; uniform float lampShare; uniform float fade;
+        uniform float sunWallX; uniform vec4 sunWindows[WINDOW_COUNT];
         varying vec2 vUv; varying vec3 vWorld;
 
         // 和 three.js 点光源、聚光灯的物理衰减一致：range.x 是照射距离，range.y 是衰减指数。
         float falloff(float distance, vec2 range){
           float cutoff=range.x>0. ? pow(clamp(1.-pow(distance/range.x,4.),0.,1.),2.) : 1.;
           return cutoff/max(pow(distance,range.y),.01);
+        }
+
+        // 窗光只从左墙的窗洞进来：从 p 朝太阳反推到左墙，落在某扇窗的范围内才照得到。sunWindows 是 (y下, y上, z前, z后)。
+        float sunReach(vec3 p){
+          vec3 hit=p+sunDirection*((sunWallX-p.x)/sunDirection.x);
+          float reach=0.;
+          for(int i=0;i<WINDOW_COUNT;i++){
+            vec4 w=sunWindows[i];
+            reach=max(reach,step(w.x,hit.y)*step(hit.y,w.y)*step(w.z,hit.z)*step(hit.z,w.w));
+          }
+          return reach;
+        }
+
+        // 限定下限、分档、限定上限。分档向上取整；比第一档还暗时把第一档再细分，暗处同样是硬边明暗，又不会被抬亮。
+        vec3 toneLevel(vec3 light, vec3 lowest){
+          vec3 level=max(light,lowest);
+          float luminance=dot(level,vec3(.2126,.7152,.0722));
+          if(bands>.5){
+            float steps=luminance*bands>1. ? bands : bands*4.;
+            level*=(ceil(luminance*steps)/steps)/max(luminance,1e-4);
+          }
+          // 浅色衣服离灯很近时会被照得发白并触发泛光，超过上限按亮度整体缩回，保留灯光的颜色。
+          // 放在分档之后，向上取整不会再把亮度推过上限。
+          luminance=dot(level,vec3(.2126,.7152,.0722));
+          return level*min(1.,maxLight/max(luminance,1e-4));
         }
 
         void main(){
@@ -851,7 +1098,7 @@ export class YuuraStage {
           if(packed.a>.5){
             vec3 n=normalize(transpose(mat3(viewMatrix))*(packed.xyz*2.-1.));
             vec3 p=vWorld+cameraForward*offset;
-            vec3 irradiance=ambientColor+mix(hemiGround,hemiSky,.5*n.y+.5)+sunColor*max(dot(n,sunDirection),0.);
+            vec3 irradiance=ambientColor+mix(hemiGround,hemiSky,.5*n.y+.5)+sunColor*max(dot(n,sunDirection),0.)*sunReach(p);
             for(int i=0;i<POINT_COUNT;i++){
               vec3 l=pointPositions[i]-p;
               float d=length(l);
@@ -863,18 +1110,13 @@ export class YuuraStage {
               float cone=smoothstep(spotCones[i].x,spotCones[i].y,dot(l/d,spotDirections[i]));
               irradiance+=spotColors[i]*falloff(d,spotRanges[i])*cone*max(dot(n,l/d),0.);
             }
-            // 漫反射按 Lambert（除以 π），和场景材质一致；再按面板设置放大、限定上下限、分档。
-            vec3 level=max(irradiance*.3183099*lightStrength,vec3(minLight));
-            // 浅色衣服离灯很近时会被照得发白并触发泛光，超过上限按亮度整体缩回，保留灯光的颜色。
-            float luminance=dot(level,vec3(.2126,.7152,.0722));
-            level*=min(1.,maxLight/max(luminance,1e-4));
-            if(bands>.5){
-              luminance=dot(level,vec3(.2126,.7152,.0722));
-              level*=(ceil(luminance*bands)/bands)/max(luminance,1e-4);
-            }
-            shaded=color.rgb*level;
+            // 漫反射按 Lambert（除以 π），和场景材质一致；再按面板设置放大。
+            vec3 light=irradiance*.3183099*lightStrength;
+            // 亮灯和熄灯各有一个下限，按亮着的灯的比例过渡。
+            shaded=color.rgb*mix(toneLevel(light,nightLight),toneLevel(light,vec3(minLight)),lampShare);
           }
-          gl_FragColor=vec4(shaded,1.);
+          // 褪色：换成同样亮度的灰。
+          gl_FragColor=vec4(mix(shaded,vec3(dot(shaded,vec3(.2126,.7152,.0722))),fade),1.);
           #include <colorspace_fragment>
         }`,
     });
@@ -966,6 +1208,8 @@ export class YuuraStage {
       }
       uniforms.lightStrength.value = this.tuning.characterLightStrength;
       uniforms.minLight.value = this.tuning.characterMinLight;
+      uniforms.nightLight.value.set(this.tuning.characterNightLight);
+      uniforms.lampShare.value = this.lighting.litFraction;
       uniforms.maxLight.value = this.tuning.characterMaxLight;
       uniforms.bands.value = this.tuning.characterBands;
     }
@@ -1125,12 +1369,14 @@ export class YuuraStage {
   private resize = () => {
     const clientW = Math.max(1, this.container.clientWidth);
     const clientH = Math.max(1, this.container.clientHeight);
-    const scale = Math.max(
-      VIEW_GRID.minScale,
-      Math.floor(Math.min(clientW / VIEW_GRID.width, clientH / VIEW_GRID.height)),
-    );
-    const pixelW = 2 * Math.ceil(clientW / scale / 2);
-    const pixelH = 2 * Math.ceil(clientH / scale / 2);
+    const scale = this.pixelGrid
+      ? clientW / this.pixelGrid.width
+      : Math.max(
+          VIEW_GRID.minScale,
+          Math.floor(Math.min(clientW / VIEW_GRID.width, clientH / VIEW_GRID.height)),
+        );
+    const pixelW = this.pixelGrid?.width ?? 2 * Math.ceil(clientW / scale / 2);
+    const pixelH = this.pixelGrid?.height ?? 2 * Math.ceil(clientH / scale / 2);
 
     this.camera.left = (-pixelW * LIT_PIXEL) / 2;
     this.camera.right = (pixelW * LIT_PIXEL) / 2;
@@ -1150,6 +1396,7 @@ export class YuuraStage {
     this.pixelPass.setPixelSize(pixelW, pixelH);
     this.composer.setSize(renderW, renderH);
     this.bloomPass.setSize(renderW, renderH);
+    this.exposureBlend.setSize(renderW, renderH);
 
     const canvas = this.renderer.domElement;
     canvas.style.width = `${cssW}px`;
@@ -1162,6 +1409,11 @@ export class YuuraStage {
     this.frameId = requestAnimationFrame(this.tick);
     const dt = Math.min(0.06, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
+    this.advance(dt);
+  };
+
+  /** 推进 dt 秒：角色、场景动画、镜头，然后渲染一帧。 */
+  private advance(dt: number) {
     this.time += dt;
 
     if (this.brewTimer > 0) {
@@ -1180,6 +1432,7 @@ export class YuuraStage {
     const walking = this.controllable && seatLoop === null && this.moveEightWay(dt);
     this.cafe.update(this.time, dt, this.self.x, this.self.z);
     this.lighting.update(this.time, dt);
+    this.rain.update(this.time);
     this.updateInteractPrompt();
     this.aimCamera();
     this.audio.follow(this.earPosition.set(this.self.x, 1.1, this.self.z), this.camera.quaternion);
@@ -1201,8 +1454,14 @@ export class YuuraStage {
     this.placeCharacter(this.yamaru, LIT_FOX_BED.x, LIT_FOX_BED.z, LIT_FOX_BED.y);
     this.yamaru.card.render(this.renderer, this.time);
 
+    for (const entity of this.customers.values()) {
+      if (entity.mesh.visible) {
+        entity.card.render(this.renderer, this.time);
+      }
+    }
+
     this.composer.render();
-  };
+  }
 
   /** 将当前按住的方向键合成为相机空间 8 向世界移动朝向角（弧度），无按键或对向抵消时返回 null。 */
   private getMoveFacing(): number | null {

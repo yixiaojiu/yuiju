@@ -27,6 +27,7 @@ export function YuuraPage() {
     }
     const stage = new YuuraStage(container, {
       outfit: INITIAL_OUTFIT,
+      maxElevation: 30,
       controllable: false,
       enableDevShortcuts: false,
       onCameraChange: setCamera,

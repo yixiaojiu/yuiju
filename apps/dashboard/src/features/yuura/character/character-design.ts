@@ -21,7 +21,9 @@ export type EyeShape =
   | "droop"
   | "sharp"
   | "sleepy"
-  | "narrow";
+  | "narrow"
+  | "dull"
+  | "hollow";
 export type MouthShape = "line" | "smile" | "open" | "laugh" | "frown";
 
 /** 身体的颜色：发色、肤色、贝雷帽和发夹、马尾丝带，以及脸部贴图用到的颜色。 */
@@ -173,6 +175,10 @@ export const defaultCharacterDesign: CharacterDesign = {
     sleepy: { front: ["...", "...", "kkk", "ppp"], side: ["..", "..", "kk", "pp"] },
     // 细眼：上下都收一行，专注做事。
     narrow: { front: ["...", "kkk", "ppp", "..."], side: ["..", "kk", "pp", ".."] },
+    // 失神：和睁眼一样大，只是眼底那行浅紫没了。
+    dull: { front: ["kkk", "ppp", "ppp", "ppp"], side: ["kk", "pp", "pp", "pp"] },
+    // 空洞：上眼皮垂下一行，眼睛只剩深紫，没有深浅变化。
+    hollow: { front: ["...", "kkk", "ddd", "ddd"], side: ["..", "kk", "dd", "dd"] },
   },
   mouths: {
     line: { front: ["qq"], side: ["q"] },

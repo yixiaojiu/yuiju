@@ -26,7 +26,7 @@ import {
   addWallBench,
   addWallClock,
 } from "./props/furniture";
-import { addCandle, addDeskLamp, addPendant, addWallSconce } from "./props/lamps";
+import { addCandle, addDeskLamp, addPendant, addWallSconce, LAMP_GLOW } from "./props/lamps";
 import { addFloorPlant, addKokedama, addSmallPlant, addTrailingPlant } from "./props/plants";
 import { createPropKit, type Range } from "./props/prop-shapes";
 import {
@@ -205,15 +205,71 @@ export type LitGuestInteractable =
       radius: number;
       faceTo: readonly [number, number];
     }
-  | {
-      id: string;
-      kind: "seat";
-      label: string;
-      at: readonly [number, number];
-      radius: number;
-      seatPos: readonly [number, number, number];
-      seatFacing: number;
-    };
+  | LitSeat;
+
+/** 客区的一个座位。at 是座位旁边的起立点，seatPos 是坐稳后脚底原点的位置，cup 是这位客人的咖啡杯放在桌面的位置。 */
+export type LitSeat = {
+  id: string;
+  kind: "seat";
+  label: string;
+  at: readonly [number, number];
+  radius: number;
+  seatPos: readonly [number, number, number];
+  seatFacing: number;
+  cup: readonly [number, number, number];
+};
+
+/** 全部客区座位：3 张吧台凳、2 个窗边长椅位、2 张长椅对面餐椅、4 张前墙餐椅。 */
+export const LIT_SEATS: readonly LitSeat[] = [
+  ...STOOL_X.map(
+    (x, i): LitSeat => ({
+      id: `seat-stool-${i}`,
+      kind: "seat",
+      label: "坐到吧台凳",
+      at: [x, STOOL_Z + 0.22],
+      radius: 0.62,
+      seatPos: [x, 0.16, STOOL_Z],
+      seatFacing: Math.PI,
+      cup: [x, BAR_TOP, BAR_MAIN.maxZ - 0.15],
+    }),
+  ),
+  ...BENCH_TABLE_Z.flatMap((z, i): LitSeat[] => [
+    {
+      id: `seat-bench-${i}`,
+      kind: "seat",
+      label: "坐到窗边长椅",
+      at: [-2.82, z],
+      radius: 0.88,
+      seatPos: [-3.12, 0.08, z],
+      seatFacing: Math.PI / 2,
+      cup: [BENCH_TABLE.x - 0.09, BENCH_TABLE.top, z + 0.12],
+    },
+    {
+      id: `seat-bench-chair-${i}`,
+      kind: "seat",
+      label: "坐下",
+      at: [BENCH_CHAIR_X + 0.22, z],
+      radius: 0.72,
+      seatPos: [BENCH_CHAIR_X, 0.08, z],
+      seatFacing: -Math.PI / 2,
+      cup: [BENCH_TABLE.x + 0.1, BENCH_TABLE.top, z - 0.12],
+    },
+  ]),
+  ...FRONT_TABLES.flatMap((table, ti) =>
+    table.chairs.map(
+      (x, ci): LitSeat => ({
+        id: `seat-front-${ti}-${ci}`,
+        kind: "seat",
+        label: "坐下",
+        at: [x, table.z - 0.34],
+        radius: 0.68,
+        seatPos: [x, 0.08, table.z],
+        seatFacing: ci === 0 ? Math.PI / 2 : -Math.PI / 2,
+        cup: [table.x + (ci === 0 ? -0.22 : 0.24), table.top, table.z - 0.12],
+      }),
+    ),
+  ),
+];
 /** 离开墙面、朝店里的水平方向（x, z）。 */
 const WALL_INWARD: Record<LitWallSide, readonly [number, number]> = {
   back: [0, 1],
@@ -222,13 +278,28 @@ const WALL_INWARD: Record<LitWallSide, readonly [number, number]> = {
   right: [-1, 0],
 };
 
+/**
+ * 店里能单独开关的灯：吧台吊灯、收银台灯、杯柜灯带（连同玻璃器皿）、后厨门纸窗、店门（磨砂玻璃和风铃）、楼梯壁灯、
+ * 长椅角（两盏吊灯和烛台）、前墙两张双人桌（台灯和烛台）。
+ */
+export type LitLampId =
+  | "bar"
+  | "register"
+  | "shelves"
+  | "kitchen"
+  | "door"
+  | "stairs"
+  | "bench"
+  | "frontTables";
+
 export type LitCafeHandles = {
   root: Group;
   /** 玻璃窗的发光背板：随调光参数改颜色和亮度。 */
   windowBackdropMaterial: MeshStandardMaterial;
   /** 左墙两扇木格玻璃窗的洞口，窗光的光柱从这里照进来。 */
   sunWindows: { z: Range; y: Range }[];
-  pendantPositions: Vector3[];
+  /** 吊灯罩口的位置：吧台两盏、长椅角两盏，灯下的光锥从这里垂下。 */
+  pendantPositions: { bar: Vector3[]; bench: Vector3[] };
   steamAnchors: Vector3[];
   /** 会发声的物件在世界里的位置，声音从这里发出。 */
   soundSources: Record<"clock" | "espresso" | "recordPlayer" | "cashRegister" | "door", Vector3>;
@@ -240,6 +311,16 @@ export type LitCafeHandles = {
   toggleRecordPlayer: () => boolean;
   triggerCashRegister: () => void;
   toggleShopDoor: () => boolean;
+  /** 开关一盏灯的灯罩自发光（蜡烛是火苗）；灯光本身由 lit-lighting 开关。 */
+  setLampOn: (id: LitLampId, on: boolean) => void;
+  /** 在这些座位（LIT_SEATS 的 id）前摆上咖啡，其余座位的收走。 */
+  serveCups: (seatIds: readonly string[]) => void;
+  /** 伞架上插着哪几位客人的伞（0~8 号），其余的拿走。 */
+  setGuestUmbrellas: (slots: readonly number[]) => void;
+  /** 门口石砖的湿润程度（0~1）：越湿颜色越深、越反光。 */
+  setDoorwayWetness: (wetness: number) => void;
+  /** 把挂钟的时针和分针拨到某个时刻（0~24 时）。 */
+  setClock: (hour: number) => void;
   update: (time: number, dt: number, actorX: number, actorZ: number) => void;
   cutAwayWalls: (near: readonly LitWallSide[]) => void;
   /** 只在 0° 平视时显示吧台上方 L 型木吊架，其余俯视角仅保留吊灯。 */
@@ -261,6 +342,13 @@ export function buildLitCafe(
   const kit = createPropKit(materials);
   const { box } = kit;
   const p = kit.palette;
+  // 每盏灯单独一份灯罩材质，熄灯时只关这一盏的自发光。
+  const barGlass = materials.material(...LAMP_GLOW.milkGlass);
+  const benchGlass = materials.material(...LAMP_GLOW.milkGlass);
+  const sconceGlass = materials.material(...LAMP_GLOW.milkGlass);
+  const registerShade = materials.material(...LAMP_GLOW.fabric);
+  const frontTableShade = materials.material(...LAMP_GLOW.fabric);
+  const candleFlame = materials.material(...LAMP_GLOW.flame);
   const unitFloorPlane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
   const addFloorPatch = (mat: Material, [x0, x1]: Range, [z0, z1]: Range, y: number) => {
@@ -692,7 +780,7 @@ export function buildLitCafe(
   // 吧台主段顾客侧保持干净整洁供客人用餐；右端原第四张凳位改为收银区，收银机面向吧台内侧（-z）的悠乃
   const cashRegister = addCashRegister(kit, root, 1.62, top, -0.88, Math.PI);
   // 折回段台面：小台灯照亮收银角，甜点展示（草莓蛋糕、复古布丁）放在折回段不占客位
-  addDeskLamp(kit, root, 2.1, top, -1.72, 0.85);
+  addDeskLamp(kit, root, 2.1, top, -1.72, 0.85, registerShade);
   addCakeStand(kit, root, 2.1, top, -1.28);
   addPuddingCompote(kit, root, 2.1, top, -0.9);
 
@@ -720,7 +808,13 @@ export function buildLitCafe(
     { cast: false, receive: true },
   );
   // 楼梯间右侧墙面：全店唯一一盏壁灯，柔和照亮木纹踏步与黄铜防滑条；沿坡度挂两幅小木框画
-  addWallSconce(kit, walls.right, [LIT_ROOM.maxX - 0.02, 1.78, -1.55], WALL_INWARD.right);
+  addWallSconce(
+    kit,
+    walls.right,
+    [LIT_ROOM.maxX - 0.02, 1.78, -1.55],
+    WALL_INWARD.right,
+    sconceGlass,
+  );
   for (const [uz, uy] of [
     [-1.12, 1.24],
     [-1.98, 1.66],
@@ -813,16 +907,21 @@ export function buildLitCafe(
   });
 
   // ===== 吊灯：吧台外沿两盏（对称错开角色头顶），左墙长椅两张方桌上方各一盏 =====
-  const pendantCoords: readonly [number, number, number][] = [
-    [-0.65, 1.74, BAR_MAIN.maxZ + 0.1],
-    [1.15, 1.74, BAR_MAIN.maxZ + 0.1],
-    [BENCH_TABLE.x, 1.38, BENCH_TABLE_Z[0]],
-    [BENCH_TABLE.x, 1.38, BENCH_TABLE_Z[1]],
-  ];
-  const pendantPositions: Vector3[] = [];
-  for (const [x, y, z] of pendantCoords) {
-    addPendant(kit, root, x, y, z, LIT_ROOM.wallHeight + 0.1);
-    pendantPositions.push(new Vector3(x, y, z));
+  const pendantPositions = {
+    bar: [
+      new Vector3(-0.65, 1.74, BAR_MAIN.maxZ + 0.1),
+      new Vector3(1.15, 1.74, BAR_MAIN.maxZ + 0.1),
+    ],
+    bench: [
+      new Vector3(BENCH_TABLE.x, 1.38, BENCH_TABLE_Z[0]),
+      new Vector3(BENCH_TABLE.x, 1.38, BENCH_TABLE_Z[1]),
+    ],
+  };
+  for (const { x, y, z } of pendantPositions.bar) {
+    addPendant(kit, root, x, y, z, LIT_ROOM.wallHeight + 0.1, barGlass);
+  }
+  for (const { x, y, z } of pendantPositions.bench) {
+    addPendant(kit, root, x, y, z, LIT_ROOM.wallHeight + 0.1, benchGlass);
   }
 
   // ===== 左墙：木格玻璃窗下的素雅长椅卡座（前移腾出腰门外空间） =====
@@ -846,8 +945,14 @@ export function buildLitCafe(
     addChair(kit, root, BENCH_CHAIR_X, z, -Math.PI / 2, p.sage);
   }
   const [t0, t1] = BENCH_TABLE_Z;
-  const candleFlames: Mesh[] = [];
-  candleFlames.push(addCandle(kit, root, BENCH_TABLE.x - 0.08, BENCH_TABLE.top, t0 - 0.08));
+  const benchCandle = addCandle(
+    kit,
+    root,
+    BENCH_TABLE.x - 0.08,
+    BENCH_TABLE.top,
+    t0 - 0.08,
+    candleFlame,
+  );
   addBudVase(kit, root, BENCH_TABLE.x - 0.1, BENCH_TABLE.top, t1 - 0.1, p.porcelain, p.azuki);
   addKokedama(kit, root, BENCH_TABLE.x + 0.1, BENCH_TABLE.top, t1 + 0.1);
   // 两扇窗之间挂一幅素雅暮色山水小画
@@ -993,15 +1098,38 @@ export function buildLitCafe(
     p.woodDark,
     { at: [UMBRELLA_STAND.x, 0, UMBRELLA_STAND.z] },
   );
-  for (const [dx, dz, mat] of [
-    [-0.03, -0.03, p.matcha],
-    [0.03, 0.03, p.azuki],
-  ] as const) {
+  const addUmbrella = (parent: Group, dx: number, dz: number, mat: Material) => {
     const ux = UMBRELLA_STAND.x + dx;
     const uz = UMBRELLA_STAND.z + dz;
-    kit.rod(root, mat, [ux, 0.3, uz], [ux, 0.66, uz], 0.025);
-    kit.mesh(root, kit.torus(0.04, 0.012, Math.PI), p.woodDark, { at: [ux - 0.04, 0.68, uz] });
-  }
+    kit.rod(parent, mat, [ux, 0.3, uz], [ux, 0.66, uz], 0.025);
+    kit.mesh(parent, kit.torus(0.04, 0.012, Math.PI), p.woodDark, { at: [ux - 0.04, 0.68, uz] });
+  };
+  addUmbrella(root, -0.03, -0.03, p.matcha);
+  addUmbrella(root, 0.03, 0.03, p.azuki);
+  // 雨天客人带来的伞，绕着架子插一圈，每位客人固定一把，平时不在。
+  const guestUmbrellas = [
+    "#4f6f94",
+    "#c9b25a",
+    "#8c3f46",
+    "#e0ddd2",
+    "#5d7f5e",
+    "#2f3b57",
+    "#b9774f",
+    "#8d7fa8",
+    "#3d3a3c",
+  ].map((color, i, colors) => {
+    const umbrella = new Group();
+    umbrella.visible = false;
+    const angle = (i / colors.length) * Math.PI * 2;
+    addUmbrella(
+      umbrella,
+      Math.cos(angle) * 0.085,
+      Math.sin(angle) * 0.085,
+      materials.material(color, { roughness: 0.6 }),
+    );
+    root.add(umbrella);
+    return umbrella;
+  });
   // 店门南侧暖和角落：葉丸的小窝和水碗；绿植移到前窗旁留出空间
   addFoxBed(kit, root, FOX_BED.x, FOX_BED.z);
   addFloorPlant(kit, root, PLANTS[1].x, PLANTS[1].z, PLANTS[1].scale, 7);
@@ -1036,7 +1164,7 @@ export function buildLitCafe(
   addSmallPlant(kit, walls.front, 0.56, 1.38, frontShelfZ, p.terracotta, 33);
   addBowlStack(kit, walls.front, 0.86, 1.38, frontShelfZ);
   // 左侧双人桌：小台灯、摊开的小书（空桌不放咖啡）
-  addDeskLamp(kit, root, ft0.x - 0.18, ft0.top, ft0.z + 0.08, 0.58);
+  addDeskLamp(kit, root, ft0.x - 0.18, ft0.top, ft0.z + 0.08, 0.58, frontTableShade);
   kit.mesh(root, kit.roundedBox(0.18, 0.02, 0.13, 0.004), p.kraft, {
     at: [ft0.x + 0.08, ft0.top + 0.01, ft0.z - 0.04],
     rotation: [0, 0.18, 0],
@@ -1046,7 +1174,8 @@ export function buildLitCafe(
     rotation: [0, 0.18, 0],
   });
   // 右侧双人桌：烛台、苔玉、一轮插
-  candleFlames.push(addCandle(kit, root, ft1.x - 0.16, ft1.top, ft1.z + 0.06));
+  const frontCandle = addCandle(kit, root, ft1.x - 0.16, ft1.top, ft1.z + 0.06, candleFlame);
+  const candleFlames = [benchCandle, frontCandle];
   addKokedama(kit, root, ft1.x + 0.18, ft1.top, ft1.z + 0.02);
   addBudVase(kit, root, ft1.x + 0.02, ft1.top, ft1.z - 0.08, p.porcelain, p.azuki);
 
@@ -1064,51 +1193,19 @@ export function buildLitCafe(
       radius: 0.95,
       faceTo: [LIT_ROOM.maxX, shopMid],
     },
-    ...STOOL_X.map(
-      (sx, i): LitGuestInteractable => ({
-        id: `seat-stool-${i}`,
-        kind: "seat",
-        label: "坐到吧台凳",
-        at: [sx, STOOL_Z + 0.22],
-        radius: 0.62,
-        seatPos: [sx, 0.16, STOOL_Z],
-        seatFacing: Math.PI,
-      }),
-    ),
-    ...BENCH_TABLE_Z.flatMap((bz, i): LitGuestInteractable[] => [
-      {
-        id: `seat-bench-${i}`,
-        kind: "seat",
-        label: "坐到窗边长椅",
-        at: [-2.82, bz],
-        radius: 0.88,
-        seatPos: [-3.12, 0.08, bz],
-        seatFacing: Math.PI / 2,
-      },
-      {
-        id: `seat-bench-chair-${i}`,
-        kind: "seat",
-        label: "坐下",
-        at: [BENCH_CHAIR_X + 0.22, bz],
-        radius: 0.72,
-        seatPos: [BENCH_CHAIR_X, 0.08, bz],
-        seatFacing: -Math.PI / 2,
-      },
-    ]),
-    ...FRONT_TABLES.flatMap((table, ti): LitGuestInteractable[] =>
-      table.chairs.map(
-        (cx, ci): LitGuestInteractable => ({
-          id: `seat-front-${ti}-${ci}`,
-          kind: "seat",
-          label: "坐下",
-          at: [cx, table.z - 0.34],
-          radius: 0.68,
-          seatPos: [cx, 0.08, table.z],
-          seatFacing: ci === 0 ? Math.PI / 2 : -Math.PI / 2,
-        }),
-      ),
-    ),
+    ...LIT_SEATS,
   ];
+
+  const seatCups = LIT_SEATS.map((seat) => {
+    const cup = new Group();
+    cup.visible = false;
+    addCupAndSaucer(kit, cup, ...seat.cup, true);
+    root.add(cup);
+    return { seatId: seat.id, cup };
+  });
+
+  wallClock.hourHand.rotation.z = -(4.65 / 12) * Math.PI * 2;
+  wallClock.minuteHand.rotation.z = -0.65 * Math.PI * 2;
 
   // --- 动画状态（常驻环境微动画 + 腰门弹簧 + 吧台 AI 联动 + 门口推拉门） ---
   let recordPlaying = true;
@@ -1123,6 +1220,43 @@ export function buildLitCafe(
   let gateVel = 0;
   let gatePushDir = 0;
   let pendulumSwing = 0;
+
+  /** 灯罩材质亮着时的自发光强度，熄灯时归零。 */
+  const glowSwitch = (material: MeshStandardMaterial) => {
+    const lit = material.emissiveIntensity;
+    return (on: boolean) => {
+      material.emissiveIntensity = on ? lit : 0;
+    };
+  };
+  const benchGlassSwitch = glowSwitch(benchGlass);
+  const frontTableShadeSwitch = glowSwitch(frontTableShade);
+  // 玻璃器皿和门口风铃带一点自发光让轮廓清楚，分别跟着杯柜灯带和店门的灯熄灭，否则熄灯后它们在暗处发亮。
+  const shelfSwitches = [glowSwitch(p.shelfStrip), glowSwitch(p.glass)];
+  const doorSwitches = [glowSwitch(frostedGlass), glowSwitch(p.chimeGlass), glowSwitch(p.tanzaku)];
+  const lampSwitches: Record<LitLampId, (on: boolean) => void> = {
+    bar: glowSwitch(barGlass),
+    register: glowSwitch(registerShade),
+    shelves: (on) => {
+      for (const glow of shelfSwitches) {
+        glow(on);
+      }
+    },
+    kitchen: glowSwitch(kitchenPaper),
+    door: (on) => {
+      for (const glow of doorSwitches) {
+        glow(on);
+      }
+    },
+    stairs: glowSwitch(sconceGlass),
+    bench: (on) => {
+      benchGlassSwitch(on);
+      benchCandle.visible = on;
+    },
+    frontTables: (on) => {
+      frontTableShadeSwitch(on);
+      frontCandle.visible = on;
+    },
+  };
 
   return {
     root,
@@ -1162,6 +1296,27 @@ export function buildLitCafe(
       doorOpen = !doorOpen;
       chimeEnergy = 1;
       return doorOpen;
+    },
+    setLampOn(id, on) {
+      lampSwitches[id](on);
+    },
+    setGuestUmbrellas(slots) {
+      for (const [index, umbrella] of guestUmbrellas.entries()) {
+        umbrella.visible = slots.includes(index);
+      }
+    },
+    setDoorwayWetness(wetness) {
+      doma.color.setScalar(1 - 0.3 * wetness);
+      doma.roughness = 0.9 - 0.65 * wetness;
+    },
+    setClock(hour) {
+      wallClock.hourHand.rotation.z = -(hour / 12) * Math.PI * 2;
+      wallClock.minuteHand.rotation.z = -(hour % 1) * Math.PI * 2;
+    },
+    serveCups(seatIds) {
+      for (const { seatId, cup } of seatCups) {
+        cup.visible = seatIds.includes(seatId);
+      }
     },
     /** 每帧驱动全部环境微动画、腰门弹簧与交互物件过渡。 */
     update(time: number, dt: number, actorX: number, actorZ: number) {
